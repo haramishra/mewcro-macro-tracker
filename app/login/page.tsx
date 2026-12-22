@@ -27,7 +27,8 @@ async function LinkProblem({ searchParams }: Pick<PageProps<"/login">, "searchPa
   if ((await searchParams).problem !== "link") return null;
   return (
     <Problem>
-      That sign-in link didn&apos;t work. It may be old or already used. Send a new one and open it in this browser.
+      That link didn&apos;t work. It may be old or already used. Choose “Set or reset password” to get a new one, and open it in
+      this browser.
     </Problem>
   );
 }
