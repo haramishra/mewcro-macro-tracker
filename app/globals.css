@@ -81,6 +81,13 @@
     outline: 3px solid var(--foreground);
     outline-offset: 2px;
   }
+  /* Spinners take up room and invite accidental changes. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button {
+    appearance: none;
+  }
   button,
   summary,
   label:has(input[type="radio"]) {

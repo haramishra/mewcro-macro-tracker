@@ -33,7 +33,7 @@ export function LogWeight({ today }: { today: string }) {
   }
 
   return (
-    <form onSubmit={save} className="space-y-2">
+    <form onSubmit={save}>
       <div className="flex flex-wrap items-end gap-3">
         <Field
           className="w-28"
@@ -60,10 +60,12 @@ export function LogWeight({ today }: { today: string }) {
           {busy ? "Saving…" : "Log weight"}
         </Button>
       </div>
-      <p role="status" className="text-sm text-soft">
+      <p role="status" className="text-sm text-soft not-empty:mt-2">
         {saved ? "Weight saved." : ""}
       </p>
-      <Problem>{problem}</Problem>
+      <div className="mt-2">
+        <Problem>{problem}</Problem>
+      </div>
     </form>
   );
 }

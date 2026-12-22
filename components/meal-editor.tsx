@@ -175,7 +175,7 @@ export function MealEditor({
         {num(totals.sodium_mg)} mg
       </p>
 
-      <div className="mt-4 space-y-3">
+      <div className="mt-4">
         <Problem>{problem}</Problem>
         <div className="flex gap-3">
           <Button onClick={save} disabled={busy || rows.length === 0}>

@@ -43,7 +43,7 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
   }
 
   return (
-    <div className="space-y-4">
+    <div>
       <form onSubmit={analyze}>
         <label htmlFor="meal-text" className="display mb-2 block text-2xl leading-none">
           What did you eat?
@@ -85,7 +85,9 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
           </div>
         )}
       </form>
-      <Problem>{problem}</Problem>
+      <div className="mt-3">
+        <Problem>{problem}</Problem>
+      </div>
       {draft && (
         <MealEditor
           meal={draft}
