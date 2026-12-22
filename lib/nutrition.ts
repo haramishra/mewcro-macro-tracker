@@ -1,0 +1,151 @@
+import { addDays, dateRange } from "./dates";
+import { calorieTarget } from "./plan";
+import { trendOn, usableDays } from "./progress";
+import { MEAL_TYPES, type Item, type MealType, type Profile, type WeighIn } from "./schemas";
+
+export const NUTRIENTS = [
+  "calories",
+  "protein_g",
+  "carbs_g",
+  "fat_g",
+  "fiber_g",
+  "sugar_g",
+  "saturated_fat_g",
+  "sodium_mg",
+] as const;
+
+export type Nutrient = (typeof NUTRIENTS)[number];
+export type Totals = Record<Nutrient, number>;
+export type DayMeal = Totals & { eaten_on: string };
+export type Meal = DayMeal & {
+  id: string;
+  raw_text: string;
+  title: string;
+  meal_type: MealType;
+  items: Item[];
+};
+
+const round1 = (value: number) => Math.round(value * 10) / 10;
+const mapNutrients = (fn: (key: Nutrient) => number) =>
+  Object.fromEntries(NUTRIENTS.map((key) => [key, fn(key)])) as Totals;
+
+/** Works for the items of a meal and for the meals of a day. */
+export function sumTotals(rows: Totals[]): Totals {
+  return mapNutrients((key) => round1(rows.reduce((sum, row) => sum + row[key], 0)));
+}
+
+/** Same food, different weight. Always scale from the original item so rounding doesn't build up. */
+export function scaleItem(item: Item, grams: number): Item {
+  if (item.grams <= 0) return { ...item, grams };
+  const ratio = grams / item.grams;
+  return { ...item, grams, ...mapNutrients((key) => round1(item[key] * ratio)) };
+}
+
+export function macroCalories(t: Pick<Totals, "protein_g" | "carbs_g" | "fat_g">) {
+  return { protein: 4 * t.protein_g, carbs: 4 * t.carbs_g, fat: 9 * t.fat_g };
+}
+
+/**
+ * True when calories are more than 20% away from 4P + 4C + 9F. Gaps under
+ * 5 kcal are ignored, otherwise every black coffee would be flagged.
+ */
+export function caloriesLookOff(item: Item): boolean {
+  const { protein, carbs, fat } = macroCalories(item);
+  const expected = protein + carbs + fat;
+  const gap = Math.abs(item.calories - expected);
+  return gap >= 5 && gap > 0.2 * expected;
+}
+
+/** Totals per date. A date with no meals has no entry, so it is never mistaken for zero. */
+export function groupByDay(meals: DayMeal[]): Map<string, Totals> {
+  const byDay = new Map<string, DayMeal[]>();
+  for (const meal of meals) byDay.set(meal.eaten_on, [...(byDay.get(meal.eaten_on) ?? []), meal]);
+  return new Map([...byDay].map(([date, rows]) => [date, sumTotals(rows)]));
+}
+
+/** Averages over logged days only. Null when nothing was logged. */
+export function averageDays(byDay: Map<string, Totals>, dates: string[]) {
+  const logged = dates.filter((date) => byDay.has(date));
+  if (logged.length === 0) return { days: 0, average: null };
+  const sum = sumTotals(logged.map((date) => byDay.get(date)!));
+  return { days: logged.length, average: mapNutrients((key) => sum[key] / logged.length) };
+}
+
+/** Average calories per logged day by meal type, so the four add up to the daily average. */
+export function averageByMealType(meals: (DayMeal & { meal_type: MealType })[]) {
+  const days = new Set(meals.map((meal) => meal.eaten_on)).size;
+  return MEAL_TYPES.map((type) => {
+    const total = meals.filter((m) => m.meal_type === type).reduce((sum, m) => sum + m.calories, 0);
+    return { type, calories: days ? total / days : 0 };
+  });
+}
+
+export const caloriesMet = (eaten: number, target: number) => Math.abs(eaten - target) <= 0.1 * target;
+
+const MIN_DAYS_TO_COMPARE = 3;
+const COMPARED = ["calories", "protein_g", "carbs_g", "fat_g", "fiber_g"] as const;
+
+/** The last 7 complete days against the 7 before. Needs meals from the last 14 days. */
+export function weeklyReport(input: { meals: Meal[]; weighIns: WeighIn[]; profile: Profile; today: string }) {
+  const { profile, today } = input;
+  const week = dateRange(addDays(today, -7), addDays(today, -1));
+  const before = dateRange(addDays(today, -14), addDays(today, -8));
+  const byDay = groupByDay(input.meals);
+  const now = averageDays(byDay, week);
+  const then = averageDays(byDay, before);
+  const comparable = now.days >= MIN_DAYS_TO_COMPARE && then.days >= MIN_DAYS_TO_COMPARE;
+
+  const logged = week.filter((date) => byDay.has(date)).map((date) => ({ date, ...byDay.get(date)! }));
+  const byCalories = [...logged].sort((a, b) => b.calories - a.calories);
+  const usable = usableDays({
+    byDay,
+    maintenance: profile.maintenance_calories,
+    from: week[0],
+    today,
+  });
+  const trendNow = trendOn(input.weighIns, week[6]);
+  const trendThen = trendOn(input.weighIns, before[6]);
+
+  return {
+    from: week[0],
+    to: week[6],
+    daysLogged: now.days,
+    daysBefore: then.days,
+    minDays: MIN_DAYS_TO_COMPARE,
+    comparable,
+    averages: COMPARED.map((key) => {
+      const current = now.average?.[key] ?? null;
+      const previous = then.average?.[key] ?? null;
+      const change = comparable && current !== null && previous !== null ? current - previous : null;
+      return { key, current, previous, change, percent: change !== null && previous ? (change / previous) * 100 : null };
+    }),
+    averageDeficit: usable.days.length ? usable.totalDeficit / usable.days.length : null,
+    deficitDays: usable.days.length,
+    trendChange: trendNow !== null && trendThen !== null ? trendNow - trendThen : null,
+    met: {
+      calories: logged.filter((d) => caloriesMet(d.calories, calorieTarget(profile))).length,
+      protein: logged.filter((d) => d.protein_g >= profile.protein_g).length,
+      fiber: logged.filter((d) => d.fiber_g >= profile.fiber_g).length,
+    },
+    highest: byCalories[0] ?? null,
+    lowest: byCalories.at(-1) ?? null,
+    topProtein: topFoods(input.meals, week, "protein_g"),
+    topCalories: topFoods(input.meals, week, "calories"),
+  };
+}
+
+function topFoods(meals: Meal[], dates: string[], key: "protein_g" | "calories") {
+  const foods = new Map<string, { name: string; amount: number }>();
+  for (const meal of meals) {
+    if (!dates.includes(meal.eaten_on)) continue;
+    for (const item of meal.items) {
+      const id = item.name.trim().toLowerCase();
+      const food = foods.get(id) ?? { name: item.name.trim(), amount: 0 };
+      foods.set(id, { ...food, amount: food.amount + item[key] });
+    }
+  }
+  return [...foods.values()]
+    .filter((food) => food.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 5);
+}

@@ -1,0 +1,94 @@
+import * as z from "zod";
+import { isIsoDate, todayIso } from "./dates";
+
+export const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
+export const MAX_MEAL_TEXT = 1000;
+
+const amount = z.number().min(0);
+const isoDate = z.string().refine(isIsoDate, "Use a real date");
+const pastDate = isoDate.refine((date) => date <= todayIso(), "The date can't be in the future");
+
+export const itemSchema = z.object({
+  name: z.string(),
+  quantity: z.string().describe("As the person described it, such as '2 rotis' or '1 katori'"),
+  grams: amount.describe("Estimated edible weight in grams, or ml for drinks"),
+  calories: amount,
+  protein_g: amount,
+  carbs_g: amount.describe("Total carbohydrate, fiber included"),
+  fat_g: amount,
+  fiber_g: amount,
+  sugar_g: amount,
+  saturated_fat_g: amount,
+  sodium_mg: amount,
+  assumption: z.string().nullable().describe("What was assumed, or null"),
+});
+
+/** What Gemini must return. Also used to build its response schema. */
+export const analysisSchema = z.object({
+  is_food: z.boolean(),
+  title: z.string().describe("Short name, such as 'Dal, rice and curd'"),
+  meal_type: z.enum(MEAL_TYPES),
+  eaten_on: isoDate.describe("YYYY-MM-DD"),
+  items: z.array(itemSchema),
+});
+
+export const mealInputSchema = z.object({
+  id: z.uuid().optional(),
+  raw_text: z.string().trim().min(1).max(MAX_MEAL_TEXT),
+  title: z.string().trim().min(1).max(200),
+  meal_type: z.enum(MEAL_TYPES),
+  eaten_on: pastDate,
+  items: z.array(itemSchema).min(1, "A meal needs at least one item").max(60),
+});
+
+const between = (min: number, max: number, error: string) => z.number({ error }).min(min, error).max(max, error);
+
+export const aboutSchema = z.object({
+  sex: z.enum(["male", "female"], { error: "Choose one" }),
+  birth_date: z.string().refine((d) => isIsoDate(d) && d > "1900-01-01" && d < todayIso(), "Enter your birth date"),
+  height_cm: between(100, 250, "Enter a height between 100 and 250 cm"),
+  activity_level: z.enum(["sedentary", "light", "moderate", "very_active", "extra_active"], { error: "Choose one" }),
+});
+
+export const weightSchema = z
+  .object({
+    start_weight_kg: between(25, 400, "Enter a weight between 25 and 400 kg"),
+    goal_weight_kg: between(25, 400, "Enter a weight between 25 and 400 kg"),
+    start_date: pastDate,
+  })
+  .refine((w) => w.goal_weight_kg < w.start_weight_kg, {
+    path: ["goal_weight_kg"],
+    error: "The goal has to be lower than your starting weight",
+  });
+
+const maintenance_calories = between(800, 8000, "Enter a number between 800 and 8,000").int("Use a whole number");
+
+export const maintenanceSchema = z.object({ maintenance_calories });
+
+export const energySchema = z
+  .object({
+    maintenance_calories,
+    deficit_calories: between(0, 8000, "Enter 0 or more").int("Use a whole number"),
+  })
+  .refine((e) => e.deficit_calories < e.maintenance_calories, {
+    path: ["deficit_calories"],
+    error: "The deficit has to be smaller than your maintenance",
+  });
+
+const grams = between(0, 1500, "Enter 0 or more grams");
+export const macroSchema = z.object({ protein_g: grams, carbs_g: grams, fat_g: grams, fiber_g: grams });
+
+export const profileSchema = aboutSchema.and(weightSchema).and(energySchema).and(macroSchema);
+
+export const weighInSchema = z.object({
+  id: z.uuid().optional(),
+  weighed_on: pastDate,
+  weight_kg: between(25, 400, "Enter a weight between 25 and 400 kg"),
+});
+
+export type Item = z.infer<typeof itemSchema>;
+export type MealType = (typeof MEAL_TYPES)[number];
+export type MealInput = z.infer<typeof mealInputSchema>;
+export type Profile = z.infer<typeof profileSchema>;
+export type WeighInInput = z.infer<typeof weighInSchema>;
+export type WeighIn = { id: string; weighed_on: string; weight_kg: number };
