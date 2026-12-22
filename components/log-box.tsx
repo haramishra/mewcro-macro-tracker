@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { analyzeMeal, saveMeal } from "@/app/actions";
-import { shortDate } from "@/lib/dates";
+import { addDays, shortDate, todayIso } from "@/lib/dates";
 import { MAX_MEAL_TEXT, type MealInput } from "@/lib/schemas";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
+import { Segments } from "./segments";
 import { Button } from "./ui/button";
+
+const DAYS = ["Today", "Yesterday"] as const;
 
 export function LogBox({ viewedDate, today }: { viewedDate: string; today: string }) {
   const [text, setText] = useState("");
+  const [day, setDay] = useState<(typeof DAYS)[number]>("Today");
   const [draft, setDraft] = useState<MealInput | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -24,7 +28,8 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
     setSavedOn(null);
     try {
       const result = await analyzeMeal(text);
-      if (result.ok) setDraft(result.draft);
+      // On "Today" the text can still name another day, such as "Monday's lunch".
+      if (result.ok) setDraft(day === "Yesterday" ? { ...result.draft, eaten_on: addDays(todayIso(), -1) } : result.draft);
       else setProblem(result.error);
     } catch {
       setProblem("Couldn't reach the server. Your text is still here.");
@@ -45,9 +50,34 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
   return (
     <div className="space-y-5">
       <form onSubmit={analyze} className="surface">
-        <label htmlFor="meal-text" className="display mb-3 block text-2xl leading-tight">
-          What did you eat?
-        </label>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <label htmlFor="meal-text" className="display text-2xl leading-tight">
+            What did you eat?
+          </label>
+          <fieldset
+            disabled={busy || draft !== null}
+            className="w-full rounded-[0.875rem] bg-fill p-1 transition-opacity disabled:opacity-50 sm:w-56"
+          >
+            <legend className="sr-only">Day you ate it</legend>
+            <Segments active={DAYS.indexOf(day)} count={DAYS.length} highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]">
+              {DAYS.map((name) => (
+                <label
+                  key={name}
+                  className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium has-checked:font-semibold has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                >
+                  <input
+                    type="radio"
+                    name="meal-day"
+                    className="sr-only"
+                    checked={day === name}
+                    onChange={() => setDay(name)}
+                  />
+                  {name}
+                </label>
+              ))}
+            </Segments>
+          </fieldset>
+        </div>
         <textarea
           id="meal-text"
           className="field block h-auto min-h-24 resize-y px-4 py-3 text-lg leading-snug"
