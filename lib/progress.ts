@@ -88,6 +88,7 @@ export function maintenanceCheck(input: { byDay: Calories; weighIns: Weights; ma
 export function explainGap(input: { expectedKg: number; actualKg: number; counted: number; total: number }): string {
   const { expectedKg, actualKg, counted, total } = input;
   if (counted === 0) return "No full days are logged yet, so there is nothing to compare.";
+  if (counted < 7) return "It's too early to compare them. Water alone can move the scale by a kilo or more in the first week.";
   const gap = actualKg - expectedKg;
   const missing = total - counted;
   if (Math.abs(gap) < 0.3) return "The two agree closely, so your maintenance number looks about right.";

@@ -52,6 +52,7 @@ function scale(min: number, max: number) {
 
 const grid = <CartesianGrid vertical={false} stroke={FAINT} />;
 const chart = (height: number) => ({
+  maxBarSize: 48,
   responsive: true,
   style: { width: "100%", height },
   margin: { top: 8, right: 4, bottom: 0, left: 0 },

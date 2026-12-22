@@ -82,12 +82,12 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
       <details className="group">
         <summary className="flex list-none items-baseline justify-between gap-4 py-3 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
-            <span className="block font-semibold break-words underline-offset-4 group-hover:underline">
-              <span aria-hidden className="mr-2 inline-block w-3">
+            <span className="flex font-semibold">
+              <span aria-hidden className="w-5 shrink-0">
                 <span className="group-open:hidden">+</span>
                 <span className="hidden group-open:inline">−</span>
               </span>
-              {meal.title}
+              <span className="min-w-0 break-words underline-offset-4 group-hover:underline">{meal.title}</span>
             </span>
             <span className="block pl-5 text-sm text-soft">
               Protein {num(meal.protein_g)} g, carbs {num(meal.carbs_g)} g, fat {num(meal.fat_g)} g

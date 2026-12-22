@@ -69,6 +69,7 @@ describe("expected and actual loss", () => {
     expect(explainGap({ ...base, expectedKg: 1, actualKg: 2 })).toMatch(/water/);
     expect(explainGap({ expectedKg: 1, actualKg: 2, counted: 10, total: 20 })).toMatch(/10 of 20 days/);
     expect(explainGap({ ...base, expectedKg: 2, actualKg: 1 })).toMatch(/behind/);
+    expect(explainGap({ expectedKg: 0.3, actualKg: 0.3, counted: 6, total: 6 })).toMatch(/too early/);
     expect(explainGap({ expectedKg: 0, actualKg: 1, counted: 0, total: 3 })).toMatch(/nothing to compare/);
   });
 });

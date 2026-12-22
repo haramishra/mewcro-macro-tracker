@@ -192,7 +192,7 @@ async function Progress() {
 
       <section className="space-y-4">
         <h2 className="border-b-4 border-ink pb-1 text-lg font-extrabold">Weigh-ins</h2>
-        <LogWeight today={today} />
+        <LogWeight key={today} today={today} />
         <WeighInList weighIns={[...weighIns].reverse()} today={today} />
       </section>
     </div>
@@ -269,7 +269,7 @@ function Total({ name, value, plan }: { name: string; value: string; plan?: stri
       name={name}
       detail={
         <>
-          <strong className="text-base">{value}</strong>
+          <strong className={`text-base ${plan ? "whitespace-nowrap" : ""}`}>{value}</strong>
           {plan && <span className="whitespace-nowrap text-soft"> {plan}</span>}
         </>
       }

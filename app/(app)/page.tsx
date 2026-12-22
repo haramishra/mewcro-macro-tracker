@@ -68,7 +68,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           ) : (
             <p className="text-soft">Log your weight to see how far there is to go.</p>
           )}
-          <LogWeight today={today} />
+          <LogWeight key={today} today={today} />
         </section>
 
         <div className="lg:col-start-2">
