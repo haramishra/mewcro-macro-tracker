@@ -94,7 +94,7 @@ function Row({ entry, today }: { entry: WeighIn; today: string }) {
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <span>
-            <strong className="inline-block w-20">{num(entry.weight_kg, 1)} kg</strong> {day}
+            <strong className="inline-block w-17">{num(entry.weight_kg, 1)} kg</strong> {day}
           </span>
           {mode === "delete" ? (
             <span className="flex items-center gap-4">

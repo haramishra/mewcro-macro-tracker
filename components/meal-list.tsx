@@ -90,14 +90,14 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
               />
               <span className="min-w-0 break-words">{meal.title}</span>
             </span>
-            <span className="block pl-5 text-sm text-soft">
+            <span className="block pl-4 text-sm text-soft">
               Protein {num(meal.protein_g)} g, carbs {num(meal.carbs_g)} g, fat {num(meal.fat_g)} g
             </span>
           </span>
           <span className="shrink-0 text-lg font-semibold">{num(meal.calories)}</span>
         </summary>
 
-        <div className="space-y-4 pb-4 pl-5">
+        <div className="space-y-4 pb-4 pl-4">
           <ul className="rounded-2xl bg-fill px-4">
             {meal.items.map((item, i) => (
               <li key={i} className="not-first:border-t py-2.5">

@@ -116,7 +116,7 @@ function tooltip<T extends { date: string; isToday?: boolean }>(lines: (day: T) 
 export function ChartSection({ title, keys, children }: { title: string; keys?: ReactNode; children: ReactNode }) {
   return (
     <figure>
-      <figcaption className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+      <figcaption className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <span className="title">{title}</span>
         <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-soft">{keys}</span>
       </figcaption>

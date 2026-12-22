@@ -63,7 +63,7 @@ export function LogWeight({ today }: { today: string }) {
       <p role="status" className="text-sm text-soft not-empty:mt-2">
         {saved ? "Weight saved." : ""}
       </p>
-      <div className="mt-2">
+      <div className="has-[p]:mt-3 [&>*]:mb-0">
         <Problem>{problem}</Problem>
       </div>
     </form>

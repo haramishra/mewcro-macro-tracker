@@ -75,7 +75,7 @@ async function Progress() {
   }));
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
       <div className="min-w-0 space-y-5">
         <Headline startKg={startKg} goalKg={goalKg} trend={trend} start={start} today={today} />
 

@@ -16,7 +16,7 @@ const LINKS = [
 export function SiteNav() {
   const pathname = usePathname();
   return (
-    <header className="z-40 mb-6 flex items-center justify-between pt-5 sm:sticky sm:top-3 sm:mt-3 sm:mb-8 sm:rounded-full sm:py-1.5 sm:pr-1.5 sm:pl-6 sm:glass">
+    <header className="relative z-40 mb-6 flex items-center justify-between pt-5 sm:sticky sm:top-3 sm:mt-3 sm:mb-8 sm:rounded-full sm:py-1.5 sm:pr-1.5 sm:pl-6 sm:glass">
       <span className="display text-xl leading-none">mewcro</span>
       <nav
         aria-label="Main"
