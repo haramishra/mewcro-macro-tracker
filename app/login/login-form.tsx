@@ -122,13 +122,13 @@ export function LoginForm() {
         Enter the 6-digit code sent to <strong className="break-words">{email}</strong>.
       </p>
       <div>
-        <label htmlFor="code" className="mb-1 block text-sm font-semibold">
+        <label htmlFor="code" className="mb-1.5 block text-sm font-medium">
           Code
         </label>
         <input
           ref={codeInput}
           id="code"
-          className="field h-16 text-center text-3xl font-bold tracking-[0.3em]"
+          className="field h-16 text-center rounded-2xl text-3xl font-semibold tracking-[0.3em]"
           inputMode="numeric"
           autoComplete="one-time-code"
           autoFocus
@@ -141,7 +141,7 @@ export function LoginForm() {
         {busy ? "Checking…" : "Sign in"}
       </Button>
       <Problem>{problem}</Problem>
-      <div className="flex flex-wrap justify-between gap-x-4 border-t border-ink pt-2">
+      <div className="flex flex-wrap justify-between gap-x-4 border-t px-2.5 pt-3">
         <Button variant="link" size="text" disabled={busy || wait > 0} onClick={sendCode}>
           {wait > 0 ? `Send again in ${wait}s` : "Send again"}
         </Button>

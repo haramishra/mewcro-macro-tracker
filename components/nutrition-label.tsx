@@ -10,8 +10,8 @@ import type { Profile } from "@/lib/schemas";
 export function Bar({ value, target, className = "bg-primary" }: { value: number; target: number; className?: string }) {
   const width = target > 0 ? Math.min(100, (value / target) * 100) : 0;
   return (
-    <div aria-hidden className="mt-1 h-1.5 bg-faint">
-      <div className={`h-full ${className}`} style={{ width: `${width}%` }} />
+    <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-fill-strong">
+      <div className={`h-full rounded-full ${className}`} style={{ width: `${width}%` }} />
     </div>
   );
 }
@@ -21,7 +21,7 @@ export function leftOrOver(value: number, target: number, unit = ""): string {
   return left >= 0 ? `${num(left)}${unit} left` : `${num(-left)}${unit} over`;
 }
 
-/** One line of the label: bold name and amount on the left, detail on the right. */
+/** One line of a list: name and amount on the left, detail on the right. */
 export function LabelRow({
   name,
   amount,
@@ -36,10 +36,10 @@ export function LabelRow({
   children?: ReactNode;
 }) {
   return (
-    <div className={`border-t border-ink py-1.5 ${indent ? "ml-5" : ""}`}>
+    <div className={`not-first:border-t py-2.5 ${indent ? "ml-4" : ""}`}>
       <div className="flex items-baseline justify-between gap-3">
         <span>
-          <span className={indent ? "" : "font-extrabold"}>{name}</span> {amount}
+          <span className={indent ? "text-soft" : "font-medium"}>{name}</span> {amount}
         </span>
         {detail && <span className="text-right text-sm">{detail}</span>}
       </div>
@@ -59,20 +59,20 @@ export function MacroShare({ totals }: { totals: Pick<Totals, "protein_g" | "car
   ];
   return (
     <div>
-      <p className="text-sm font-extrabold">Where the calories come from</p>
-      <div aria-hidden className="mt-1.5 flex h-4 gap-0.5 bg-label">
+      <p className="text-sm font-medium">Where the calories come from</p>
+      <div aria-hidden className="mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
         {sum > 0 ? (
           parts.map((p) => <div key={p.name} className={p.color} style={{ width: `${(p.value / sum) * 100}%` }} />)
         ) : (
-          <div className="w-full bg-faint" />
+          <div className="w-full bg-fill-strong" />
         )}
       </div>
-      <dl className="mt-1.5 flex justify-between text-sm">
+      <dl className="mt-2.5 flex justify-between text-sm">
         {parts.map((p) => (
           <div key={p.name} className="flex items-center gap-1.5">
-            <span aria-hidden className={`size-2.5 ${p.color}`} />
+            <span aria-hidden className={`size-2.5 rounded-full ${p.color}`} />
             <dt>{p.name}</dt>
-            <dd className="font-bold">{sum > 0 ? `${Math.round((p.value / sum) * 100)}%` : "–"}</dd>
+            <dd className="font-semibold">{sum > 0 ? `${Math.round((p.value / sum) * 100)}%` : "–"}</dd>
           </div>
         ))}
       </dl>
@@ -141,60 +141,81 @@ export function NutritionLabel({
     detail: (
       <>
         <span className="text-soft">of {num(goal)} g · </span>
-        <span className="font-bold">{leftOrOver(value, goal, " g")}</span>
+        <span className="font-semibold">{leftOrOver(value, goal, " g")}</span>
       </>
     ),
     children: <Bar value={value} target={goal} className={color} />,
   });
 
   return (
-    <section aria-label={`Nutrition for ${longDate(date)}`} className="label-surface @container">
-      <h2 className="display text-[clamp(1.6rem,10.6cqi,2.75rem)] leading-none whitespace-nowrap">Nutrition Facts</h2>
-      <p className="mt-1.5 flex justify-between border-t border-ink pt-1 text-sm">
-        <span>{formatDate(date, { weekday: "long", day: "numeric", month: "long" })}</span>
-        <span>{mealCount === 0 ? "No meals yet" : plural(mealCount, "meal")}</span>
-      </p>
-
-      <div className="mt-1 h-4 bg-ink" />
-
-      <div className="flex items-baseline justify-between pt-2 text-sm">
-        <span className="text-xl font-extrabold">Calories</span>
-        <span>
-          <span className="text-soft">of {num(target)} · </span>
-          <span className="font-bold">{leftOrOver(calories, target)}</span>
-        </span>
+    <section aria-label={`Nutrition for ${longDate(date)}`} className="surface">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="title">Nutrition</h2>
+        <span className="text-sm text-soft">{mealCount === 0 ? "No meals yet" : plural(mealCount, "meal")}</span>
       </div>
-      <p className="display calorie-number py-2" data-long={calories > 9999 || undefined}>
-        {calories}
-      </p>
-      <Bar value={calories} target={target} />
+      <p className="text-sm text-soft">{formatDate(date, { weekday: "long", day: "numeric", month: "long" })}</p>
 
-      <div className="mt-2 border-t-[6px] border-ink">
-        <div className="-mt-px">
-          <LabelRow name="Maintenance" detail={num(profile.maintenance_calories)} />
-          <LabelRow name="Eaten" detail={num(calories)} />
-          <LabelRow
-            name={`${deficit < 0 ? "Surplus" : "Deficit"}${isToday ? " so far" : ""}`}
-            detail={<strong>{mealCount === 0 && !isToday ? "Nothing logged" : num(Math.abs(deficit))}</strong>}
-          />
-        </div>
+      <CalorieRing value={calories} target={target} />
+
+      <dl className="mt-5 grid grid-cols-3 rounded-2xl bg-fill py-3 text-center">
+        <Stat name="Maintenance" value={num(profile.maintenance_calories)} />
+        <Stat name="Eaten" value={num(calories)} />
+        <Stat
+          name={`${deficit < 0 ? "Surplus" : "Deficit"}${isToday ? " so far" : ""}`}
+          value={mealCount === 0 && !isToday ? "–" : num(Math.abs(deficit))}
+        />
+      </dl>
+
+      <div className="mt-3">
+        <LabelRow name="Protein" {...macro(shown.protein_g, profile.protein_g, "bg-protein")} />
+        <LabelRow name="Carbs" {...macro(shown.carbs_g, profile.carbs_g, "bg-carbs")} />
+        <LabelRow name="Fiber" indent {...macro(shown.fiber_g, profile.fiber_g, "bg-fiber")} />
+        <LabelRow name="Sugar" indent amount={`${num(shown.sugar_g)} g`} />
+        <LabelRow name="Fat" {...macro(shown.fat_g, profile.fat_g, "bg-fat")} />
+        <LabelRow name="Saturated fat" indent amount={`${num(shown.saturated_fat_g)} g`} />
+        <LabelRow name="Sodium" amount={`${num(shown.sodium_mg)} mg`} />
       </div>
 
-      <div className="mt-1 border-t-[6px] border-ink">
-        <div className="-mt-px">
-          <LabelRow name="Protein" {...macro(shown.protein_g, profile.protein_g, "bg-protein")} />
-          <LabelRow name="Carbs" {...macro(shown.carbs_g, profile.carbs_g, "bg-carbs")} />
-          <LabelRow name="Fiber" indent {...macro(shown.fiber_g, profile.fiber_g, "bg-fiber")} />
-          <LabelRow name="Sugar" indent amount={`${num(shown.sugar_g)} g`} />
-          <LabelRow name="Fat" {...macro(shown.fat_g, profile.fat_g, "bg-fat")} />
-          <LabelRow name="Saturated fat" indent amount={`${num(shown.saturated_fat_g)} g`} />
-          <LabelRow name="Sodium" amount={`${num(shown.sodium_mg)} mg`} />
-        </div>
-      </div>
-
-      <div className="mt-1 border-t-[10px] border-ink pt-2">
+      <div className="border-t pt-4">
         <MacroShare totals={shown} />
       </div>
     </section>
   );
 }
+
+const RADIUS = 88;
+const LENGTH = 2 * Math.PI * RADIUS;
+
+/** Calories eaten as a share of the target. It stops at a full circle; the text says how far over. */
+function CalorieRing({ value, target }: { value: number; target: number }) {
+  const share = target > 0 ? Math.min(1, value / target) : 0;
+  return (
+    <div className="relative mx-auto mt-5 size-52">
+      <svg aria-hidden viewBox="0 0 200 200" fill="none" strokeWidth={16} className="size-full -rotate-90">
+        <circle cx={100} cy={100} r={RADIUS} className="stroke-fill-strong" />
+        {share > 0 && (
+          <circle
+            cx={100}
+            cy={100}
+            r={RADIUS}
+            className="stroke-primary"
+            strokeLinecap="round"
+            strokeDasharray={`${share * LENGTH} ${LENGTH}`}
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <p className={`display leading-none ${value > 9999 ? "text-4xl" : "text-5xl"}`}>{num(value)}</p>
+        <p className="mt-1.5 text-sm text-soft">of {num(target)} kcal</p>
+        <p className="text-sm font-semibold">{leftOrOver(value, target)}</p>
+      </div>
+    </div>
+  );
+}
+
+const Stat = ({ name, value }: { name: string; value: string }) => (
+  <div className="flex flex-col-reverse px-1 not-first:border-l">
+    <dt className="text-xs text-soft">{name}</dt>
+    <dd className="text-lg leading-snug font-semibold">{value}</dd>
+  </div>
+);

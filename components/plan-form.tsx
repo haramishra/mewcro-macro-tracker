@@ -93,12 +93,12 @@ function Choices<T extends string>({
   const id = useId();
   return (
     <fieldset aria-describedby={error ? id : undefined}>
-      <legend className="mb-1 text-sm font-semibold">{legend}</legend>
-      <div className={options.some((o) => o.description) ? "" : "grid grid-cols-2 gap-3"}>
+      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
+      <div className={options.some((o) => o.description) ? "space-y-2" : "grid grid-cols-2 gap-3"}>
         {options.map((option) => (
           <label
             key={option.value}
-            className="-mt-px flex gap-3 border border-ink px-3 py-2.5 has-checked:relative has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:relative has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            className="flex gap-3 rounded-2xl border border-transparent bg-fill px-4 py-3 transition-[background-color,border-color,scale] duration-150 hover:bg-fill-strong active:scale-[0.99] motion-reduce:active:scale-100 contrast-more:border-ink has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"
@@ -109,14 +109,14 @@ function Choices<T extends string>({
               onChange={() => onChange(option.value)}
             />
             <span>
-              <span className="block font-semibold">{option.label}</span>
-              {option.description && <span className="block text-sm">{option.description}</span>}
+              <span className="block font-medium">{option.label}</span>
+              {option.description && <span className="block text-sm text-soft">{option.description}</span>}
             </span>
           </label>
         ))}
       </div>
       {error && (
-        <p id={id} className="mt-1 text-sm font-semibold text-destructive">
+        <p id={id} className="mt-1.5 text-sm font-medium text-destructive">
           {error}
         </p>
       )}
@@ -242,7 +242,7 @@ export function DeficitFields({
         />
       </div>
       {errors.deficit_calories && <p className="text-sm font-semibold text-destructive">{errors.deficit_calories}</p>}
-      <div aria-live="polite" className="border-b border-ink">
+      <div aria-live="polite" className="rounded-2xl bg-fill px-4 py-1">
         <LabelRow name="Daily calorie target" detail={<Figure>{ready ? num(target) : "–"}</Figure>} />
         <LabelRow
           name="Expected loss per week"
@@ -266,7 +266,7 @@ function Warnings({ maintenance, deficit, bmrKcal, kg }: { maintenance: number; 
   const { belowBmr, tooFast, suggestedDeficit } = planWarnings({ maintenance, deficit, bmr: bmrKcal, kg });
   if (!belowBmr && !tooFast) return null;
   return (
-    <div role="status" className="space-y-1 border-l-4 border-primary pl-3 text-sm">
+    <div role="status" className="space-y-1 rounded-2xl bg-primary/10 px-4 py-3 text-sm">
       {belowBmr && (
         <p>
           {num(maintenance - deficit)} is below your BMR of {num(bmrKcal)}, the energy your body uses at rest.
@@ -311,7 +311,7 @@ export function MacroFields({ draft, errors, set, worked }: FieldProps & { worke
         </p>
       )}
       {differs && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ink pt-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t pt-4">
           <p className="text-sm">
             Suggested for this plan: protein {suggestion.protein_g} g, carbs {suggestion.carbs_g} g, fat{" "}
             {suggestion.fat_g} g, fiber {suggestion.fiber_g} g.
@@ -328,7 +328,7 @@ export function MacroFields({ draft, errors, set, worked }: FieldProps & { worke
 export const macroDraft = (macros: Pick<Profile, (typeof MACROS)[number]>) =>
   Object.fromEntries(MACROS.map((key) => [key, String(macros[key])])) as Pick<Draft, (typeof MACROS)[number]>;
 
-/** The whole plan on one label, for the last step of onboarding. */
+/** The whole plan at a glance, for the last step of onboarding. */
 export function PlanLabel({ profile }: { profile: Profile }) {
   const target = profile.maintenance_calories - profile.deficit_calories;
   const goalDate = plannedGoalDate(
@@ -337,37 +337,33 @@ export function PlanLabel({ profile }: { profile: Profile }) {
     profile.deficit_calories
   );
   return (
-    <section aria-label="Your plan" className="@container">
-      <h2 className="display text-[clamp(1.6rem,10.6cqi,2.75rem)] leading-none">Daily Plan</h2>
-      <div className="mt-2 h-4 bg-ink" />
-      <p className="pt-2 text-xl font-extrabold">Calories</p>
-      <p className="display calorie-number py-2">{target}</p>
-      <div className="border-t-[6px] border-ink">
-        <div className="-mt-px">
-          <LabelRow name="Maintenance" detail={num(profile.maintenance_calories)} />
-          <LabelRow name="Deficit" detail={num(profile.deficit_calories)} />
-          <LabelRow name="Expected loss" detail={`${num(weeklyLossKg(profile.deficit_calories), 2)} kg a week`} />
-        </div>
+    <section aria-label="Your plan" className="space-y-5">
+      <div className="text-center">
+        <p className="display text-7xl leading-none">{num(target)}</p>
+        <p className="mt-2 text-soft">calories a day</p>
       </div>
-      <div className="mt-1 border-t-[6px] border-ink">
-        <div className="-mt-px">
-          <LabelRow name="Protein" detail={`${num(profile.protein_g)} g`} />
-          <LabelRow name="Carbs" detail={`${num(profile.carbs_g)} g`} />
-          <LabelRow name="Fiber" indent detail={`${num(profile.fiber_g)} g`} />
-          <LabelRow name="Fat" detail={`${num(profile.fat_g)} g`} />
-        </div>
-      </div>
-      <div className="mt-1 border-t-[6px] border-ink">
-        <div className="-mt-px">
-          <LabelRow name="Weight now" detail={`${num(profile.start_weight_kg, 1)} kg`} />
-          <LabelRow name="Goal weight" detail={`${num(profile.goal_weight_kg, 1)} kg`} />
-          <LabelRow name="Start" detail={longDate(profile.start_date)} />
-          <LabelRow name="Estimated goal date" detail={goalDate ? longDate(goalDate) : "None at this pace"} />
-        </div>
-      </div>
-      <div className="mt-1 border-t-[10px] border-ink pt-2">
-        <MacroShare totals={profile} />
-      </div>
+      <PlanGroup>
+        <LabelRow name="Maintenance" detail={num(profile.maintenance_calories)} />
+        <LabelRow name="Deficit" detail={num(profile.deficit_calories)} />
+        <LabelRow name="Expected loss" detail={`${num(weeklyLossKg(profile.deficit_calories), 2)} kg a week`} />
+      </PlanGroup>
+      <PlanGroup>
+        <LabelRow name="Protein" detail={`${num(profile.protein_g)} g`} />
+        <LabelRow name="Carbs" detail={`${num(profile.carbs_g)} g`} />
+        <LabelRow name="Fiber" indent detail={`${num(profile.fiber_g)} g`} />
+        <LabelRow name="Fat" detail={`${num(profile.fat_g)} g`} />
+      </PlanGroup>
+      <PlanGroup>
+        <LabelRow name="Weight now" detail={`${num(profile.start_weight_kg, 1)} kg`} />
+        <LabelRow name="Goal weight" detail={`${num(profile.goal_weight_kg, 1)} kg`} />
+        <LabelRow name="Start" detail={longDate(profile.start_date)} />
+        <LabelRow name="Estimated goal date" detail={goalDate ? longDate(goalDate) : "None at this pace"} />
+      </PlanGroup>
+      <MacroShare totals={profile} />
     </section>
   );
 }
+
+const PlanGroup = ({ children }: { children: ReactNode }) => (
+  <div className="rounded-2xl bg-fill px-4 py-1">{children}</div>
+);

@@ -108,7 +108,7 @@ export function OnboardingForm({ today }: { today: string }) {
 
   return (
     <form
-      className="label-surface"
+      className="surface"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -116,15 +116,15 @@ export function OnboardingForm({ today }: { today: string }) {
         else next();
       }}
     >
-      <p className="text-sm">
+      <p className="text-sm text-soft">
         Step {step + 1} of {STEPS.length}
       </p>
-      <div aria-hidden className="mt-1.5 flex gap-1">
+      <div aria-hidden className="mt-2.5 flex gap-1.5">
         {STEPS.map(({ title }, i) => (
-          <div key={title} className={`h-2 flex-1 ${i <= step ? "bg-primary" : "bg-faint"}`} />
+          <div key={title} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-primary" : "bg-fill-strong"}`} />
         ))}
       </div>
-      <h1 ref={heading} tabIndex={-1} className="display mt-4 mb-5 text-3xl leading-none outline-none sm:text-4xl">
+      <h1 ref={heading} tabIndex={-1} className="display mt-6 mb-5 text-3xl leading-tight outline-none sm:text-4xl">
         {STEPS[step].title}
       </h1>
 
@@ -174,7 +174,7 @@ export function OnboardingForm({ today }: { today: string }) {
               onChange={(event) => set({ maintenance_calories: event.target.value })}
             />
           ) : (
-            errors.maintenance_calories && <p className="text-sm font-semibold">{errors.maintenance_calories}</p>
+            errors.maintenance_calories && <p className="text-sm font-medium text-destructive">{errors.maintenance_calories}</p>
           )}
         </div>
       )}
@@ -196,7 +196,7 @@ export function OnboardingForm({ today }: { today: string }) {
 
       {step === REVIEW && <PlanLabel profile={toProfile(draft)} />}
 
-      <div className="mt-6 border-t-4 border-ink pt-4">
+      <div className="mt-8">
         <Problem>{problem}</Problem>
         <div className="flex justify-between gap-3">
           {step > 0 ? (

@@ -66,7 +66,7 @@ export function SettingsForm({ profile, trendKg, today }: { profile: Profile; tr
 
   return (
     <form
-      className="max-w-2xl space-y-8"
+      className="max-w-2xl space-y-5"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -127,8 +127,8 @@ export function SettingsForm({ profile, trendKg, today }: { profile: Profile; tr
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="label-surface">
-      <h2 className="mb-4 border-b-4 border-ink pb-1 text-xl font-extrabold">{title}</h2>
+    <section className="surface">
+      <h2 className="title mb-4">{title}</h2>
       {children}
     </section>
   );

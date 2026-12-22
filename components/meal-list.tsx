@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { deleteMeal, saveMeal } from "@/app/actions";
 import { num } from "@/lib/format";
@@ -12,22 +13,22 @@ import { Button } from "./ui/button";
 export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
   if (meals.length === 0) {
     return (
-      <p className="border-t border-ink py-4 text-soft">
+      <p className="surface text-soft">
         Nothing logged for this day. Days without meals are left out of your averages.
       </p>
     );
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {MEAL_TYPES.map((type) => {
         const group = meals.filter((meal) => meal.meal_type === type);
         if (group.length === 0) return null;
         const calories = group.reduce((sum, meal) => sum + meal.calories, 0);
         return (
-          <section key={type}>
-            <h2 className="flex items-baseline justify-between border-b-4 border-ink pb-1 text-lg font-extrabold">
+          <section key={type} className="surface pb-2 sm:pb-3">
+            <h2 className="flex items-baseline title justify-between pb-2">
               <span className="capitalize">{type}</span>
-              <span>{num(calories)} kcal</span>
+              <span className="text-soft">{num(calories)} kcal</span>
             </h2>
             <ul>
               {group.map((meal) => (
@@ -60,7 +61,7 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
 
   if (mode === "edit") {
     return (
-      <li className="py-3">
+      <li className="border-t py-4">
         <MealEditor
           meal={meal}
           today={today}
@@ -78,41 +79,41 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
   }
 
   return (
-    <li className="border-b border-ink">
+    <li className="border-t">
       <details className="group">
-        <summary className="flex list-none items-baseline justify-between gap-4 py-3 [&::-webkit-details-marker]:hidden">
+        <summary className="flex list-none items-baseline justify-between gap-4 rounded-xl py-3 transition-opacity duration-100 active:opacity-60 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
-            <span className="flex font-semibold">
-              <span aria-hidden className="w-5 shrink-0">
-                <span className="group-open:hidden">+</span>
-                <span className="hidden group-open:inline">−</span>
-              </span>
-              <span className="min-w-0 break-words underline-offset-4 group-hover:underline">{meal.title}</span>
+            <span className="flex font-medium">
+              <ChevronRight
+                aria-hidden
+                className="mt-1 mr-1 -ml-1 size-4 shrink-0 text-soft transition-[rotate] duration-350 ease-fluid group-open:rotate-90 motion-reduce:transition-none"
+              />
+              <span className="min-w-0 break-words">{meal.title}</span>
             </span>
             <span className="block pl-5 text-sm text-soft">
               Protein {num(meal.protein_g)} g, carbs {num(meal.carbs_g)} g, fat {num(meal.fat_g)} g
             </span>
           </span>
-          <span className="shrink-0 text-lg font-bold">{num(meal.calories)}</span>
+          <span className="shrink-0 text-lg font-semibold">{num(meal.calories)}</span>
         </summary>
 
         <div className="space-y-4 pb-4 pl-5">
-          <ul className="border-t border-ink">
+          <ul className="rounded-2xl bg-fill px-4">
             {meal.items.map((item, i) => (
-              <li key={i} className="border-b border-faint py-2">
+              <li key={i} className="not-first:border-t py-2.5">
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="min-w-0 break-words">
-                    <span className="font-semibold">{item.name}</span>{" "}
+                    <span className="font-medium">{item.name}</span>{" "}
                     <span className="text-sm text-soft">
                       {item.quantity}, {num(item.grams)} g
                     </span>
                     {caloriesLookOff(item) && (
-                      <span className="ml-2 inline-block border border-ink px-1.5 text-xs font-semibold">Check this</span>
+                      <span className="ml-2 inline-block rounded-full bg-fill-strong px-2 py-0.5 text-xs font-medium">Check this</span>
                     )}
                   </span>
                   <span className="shrink-0">{num(item.calories)}</span>
                 </div>
-                <p className="text-sm">
+                <p className="text-sm text-soft">
                   Protein {num(item.protein_g)} g, carbs {num(item.carbs_g)} g, fat {num(item.fat_g)} g, fiber{" "}
                   {num(item.fiber_g)} g
                 </p>

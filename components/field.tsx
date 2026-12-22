@@ -13,7 +13,7 @@ export function Field({
   const note = error ?? hint;
   return (
     <div className={className}>
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
       </label>
       <div className="flex items-center gap-2">
@@ -27,7 +27,7 @@ export function Field({
         {unit && <span className="text-sm whitespace-nowrap text-soft">{unit}</span>}
       </div>
       {note && (
-        <p id={`${id}-note`} className={error ? "mt-1 text-sm font-semibold text-destructive" : "mt-1 text-sm text-soft"}>
+        <p id={`${id}-note`} className={error ? "mt-1.5 text-sm font-medium text-destructive" : "mt-1.5 text-sm text-soft"}>
           {note}
         </p>
       )}
@@ -39,7 +39,7 @@ export function Field({
 export function Problem({ children }: { children?: ReactNode }) {
   return (
     <div role="alert" className="not-empty:mb-3">
-      {children && <p className="border-l-4 border-destructive pl-3 text-sm font-semibold text-destructive">{children}</p>}
+      {children && <p className="rounded-xl bg-destructive/8 px-3.5 py-2.5 text-sm font-medium text-destructive">{children}</p>}
     </div>
   );
 }

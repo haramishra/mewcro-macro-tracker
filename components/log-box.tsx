@@ -43,14 +43,14 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
   }
 
   return (
-    <div>
-      <form onSubmit={analyze}>
-        <label htmlFor="meal-text" className="display mb-2 block text-2xl leading-none">
+    <div className="space-y-5">
+      <form onSubmit={analyze} className="surface">
+        <label htmlFor="meal-text" className="display mb-3 block text-2xl leading-tight">
           What did you eat?
         </label>
         <textarea
           id="meal-text"
-          className="field block h-auto min-h-24 resize-y py-2 text-lg leading-snug"
+          className="field block h-auto min-h-24 resize-y rounded-2xl px-4 py-3 text-lg leading-snug"
           rows={3}
           maxLength={MAX_MEAL_TEXT}
           placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"
@@ -62,7 +62,7 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
           }}
         />
         {!draft && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button type="submit" disabled={busy || !text.trim()}>
               {busy ? "Working it out…" : problem ? "Try again" : "Work it out"}
             </Button>
@@ -84,12 +84,13 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
             </p>
           </div>
         )}
+        <div className="has-[p]:mt-3 [&>*]:mb-0">
+          <Problem>{problem}</Problem>
+        </div>
       </form>
-      <div className="mt-3">
-        <Problem>{problem}</Problem>
-      </div>
       {draft && (
         <MealEditor
+          className="surface motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-97 motion-safe:slide-in-from-top-3 origin-top duration-350 ease-fluid"
           meal={draft}
           today={today}
           heading="Review before saving"

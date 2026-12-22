@@ -3,19 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center border border-ink font-semibold whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap select-none transition-[scale,background-color,opacity] duration-150 active:scale-[0.97] active:duration-75 motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       variant: {
-        default: "border-primary bg-primary text-primary-foreground hover:border-destructive hover:bg-destructive",
+        default: "bg-primary text-primary-foreground hover:bg-destructive",
         outline:
-          "bg-label text-ink hover:bg-ink hover:text-label aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground",
-        link: "border-transparent underline underline-offset-4 hover:decoration-2",
+          "bg-fill text-ink hover:bg-fill-strong contrast-more:border contrast-more:border-ink aria-pressed:bg-primary aria-pressed:text-primary-foreground",
+        link: "text-ink hover:bg-fill contrast-more:underline",
       },
       size: {
         default: "h-11 px-5 text-base",
-        sm: "h-9 px-3 text-sm",
-        text: "h-9 px-0 text-sm",
+        sm: "h-9 px-4 text-sm",
+        text: "-mx-2.5 h-9 px-2.5 text-sm",
       },
     },
     defaultVariants: {

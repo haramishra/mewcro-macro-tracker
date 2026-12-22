@@ -16,7 +16,7 @@ export function WeighInList({ weighIns, today }: { weighIns: WeighIn[]; today: s
   if (weighIns.length === 0) return <p className="text-soft">No weigh-ins yet.</p>;
   return (
     <div>
-      <ul className="border-t border-ink">
+      <ul>
         {(all ? weighIns : weighIns.slice(0, FIRST)).map((entry) => (
           <Row key={entry.id} entry={entry} today={today} />
         ))}
@@ -57,7 +57,7 @@ function Row({ entry, today }: { entry: WeighIn; today: string }) {
   }
 
   return (
-    <li className="border-b border-ink py-1.5">
+    <li className="border-t py-1.5">
       {mode === "edit" ? (
         <form onSubmit={save} className="flex flex-wrap items-end gap-3 py-2">
           <Field

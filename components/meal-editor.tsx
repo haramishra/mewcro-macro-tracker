@@ -30,6 +30,7 @@ export function MealEditor({
   discardLabel,
   onSave,
   onDiscard,
+  className,
 }: {
   meal: MealInput;
   today: string;
@@ -37,6 +38,7 @@ export function MealEditor({
   discardLabel: string;
   onSave: (meal: MealInput) => Promise<Result>;
   onDiscard: () => void;
+  className?: string;
 }) {
   const id = useId();
   const [mealType, setMealType] = useState(meal.meal_type);
@@ -69,17 +71,17 @@ export function MealEditor({
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="label-surface">
+    <section aria-labelledby={`${id}-title`} className={className}>
       <p className="text-sm text-soft">{heading}</p>
-      <h3 id={`${id}-title`} className="text-2xl leading-tight font-extrabold break-words">
+      <h3 id={`${id}-title`} className="display text-2xl leading-tight break-words">
         {meal.title}
       </h3>
 
       <div className="mt-3 grid grid-cols-2 gap-3">
-        <label className="text-sm font-semibold">
+        <label className="text-sm font-medium">
           Meal
           <select
-            className="field mt-1 font-normal"
+            className="field mt-1.5 font-normal"
             value={mealType}
             onChange={(event) => setMealType(event.target.value as MealType)}
           >
@@ -90,11 +92,11 @@ export function MealEditor({
             ))}
           </select>
         </label>
-        <label className="text-sm font-semibold">
+        <label className="text-sm font-medium">
           Date
           <input
             type="date"
-            className="field mt-1 font-normal"
+            className="field mt-1.5 font-normal"
             max={today}
             value={eatenOn}
             onChange={(event) => setEatenOn(event.target.value)}
@@ -102,16 +104,16 @@ export function MealEditor({
         </label>
       </div>
 
-      <ul className="mt-4 border-t-[6px] border-ink">
+      <ul className="mt-5 border-t">
         {rows.map(({ id: rowId, item }) => (
-          <li key={rowId} className="border-b border-ink py-3">
+          <li key={rowId} className="border-b py-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-extrabold break-words">
+                <p className="font-semibold break-words">
                   {item.name}
                   {caloriesLookOff(item) && (
                     <span
-                      className="ml-2 inline-block border border-ink px-1.5 text-xs font-semibold whitespace-nowrap"
+                      className="ml-2 inline-block rounded-full bg-fill-strong px-2 py-0.5 text-xs font-medium whitespace-nowrap"
                       title="The calories don't match the protein, carbs and fat"
                     >
                       Check this
@@ -133,21 +135,21 @@ export function MealEditor({
                 Remove
               </Button>
             </div>
-            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9">
-              <label className="text-xs">
+            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9">
+              <label className="text-xs text-soft">
                 Weight g
                 <NumberInput
-                  className="field mt-0.5 h-10 px-2 font-bold"
+                  className="field mt-1 h-10 px-2 font-semibold"
                   aria-label={`${item.name}, weight in grams. Changes all its numbers.`}
                   value={item.grams}
                   onValue={(grams) => change(rowId, (row) => ({ ...row, item: scaleItem(row.base, grams) }))}
                 />
               </label>
               {FIELDS.map(({ key, label, name }) => (
-                <label key={key} className="text-xs">
+                <label key={key} className="text-xs text-soft">
                   {label}
                   <NumberInput
-                    className="field mt-0.5 h-10 px-2"
+                    className="field mt-1 h-10 px-2"
                     aria-label={`${item.name}, ${name}`}
                     value={item[key]}
                     onValue={(value) =>
@@ -162,14 +164,14 @@ export function MealEditor({
             </div>
           </li>
         ))}
-        {rows.length === 0 && <li className="border-b border-ink py-3 text-soft">Every item has been removed.</li>}
+        {rows.length === 0 && <li className="border-b py-4 text-soft">Every item has been removed.</li>}
       </ul>
 
-      <div className="flex items-baseline justify-between gap-3 pt-3" aria-live="polite">
-        <span className="text-lg font-extrabold">Meal total</span>
-        <span className="text-3xl leading-none font-black">{num(totals.calories)} kcal</span>
+      <div className="flex items-baseline justify-between gap-3 pt-4" aria-live="polite">
+        <span className="title">Meal total</span>
+        <span className="display text-3xl leading-none">{num(totals.calories)} kcal</span>
       </div>
-      <p className="mt-1 text-sm">
+      <p className="mt-1.5 text-sm text-soft">
         Protein {num(totals.protein_g)} g, carbs {num(totals.carbs_g)} g, fat {num(totals.fat_g)} g, fiber{" "}
         {num(totals.fiber_g)} g, sugar {num(totals.sugar_g)} g, saturated fat {num(totals.saturated_fat_g)} g, sodium{" "}
         {num(totals.sodium_mg)} mg

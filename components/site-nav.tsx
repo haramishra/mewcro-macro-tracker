@@ -1,31 +1,40 @@
 "use client";
 
+import { ChartColumn, Settings, TrendingDown, Utensils } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Segments } from "./segments";
 
 const LINKS = [
-  { href: "/", label: "Today" },
-  { href: "/progress", label: "Progress" },
-  { href: "/trends", label: "Trends" },
-  { href: "/settings", label: "Settings" },
+  { href: "/", label: "Today", Icon: Utensils },
+  { href: "/progress", label: "Progress", Icon: TrendingDown },
+  { href: "/trends", label: "Trends", Icon: ChartColumn },
+  { href: "/settings", label: "Settings", Icon: Settings },
 ];
 
+/** A floating bar at the top on wide screens, and a tab bar within thumb reach on phones. */
 export function SiteNav() {
   const pathname = usePathname();
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-8 border-b-8 border-primary pt-4 pb-2">
-      <span className="display text-2xl leading-none max-sm:mb-2">mewcro</span>
-      <nav aria-label="Main" className="flex w-full justify-between gap-x-5 sm:w-auto">
-        {LINKS.map(({ href, label }) => (
-          <Link
-            key={href}
-            href={href}
-            aria-current={pathname === href ? "page" : undefined}
-            className="py-1 underline-offset-4 hover:underline aria-[current=page]:font-bold aria-[current=page]:underline aria-[current=page]:decoration-primary aria-[current=page]:decoration-4"
-          >
-            {label}
-          </Link>
-        ))}
+    <header className="z-40 mb-6 flex items-center justify-between pt-5 sm:sticky sm:top-3 sm:mt-3 sm:mb-8 sm:rounded-full sm:py-1.5 sm:pr-1.5 sm:pl-6 sm:glass">
+      <span className="display text-xl leading-none">mewcro</span>
+      <nav
+        aria-label="Main"
+        className="max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:rounded-full max-sm:p-1.5 max-sm:glass sm:w-104"
+      >
+        <Segments active={LINKS.findIndex(({ href }) => href === pathname)} count={LINKS.length}>
+          {LINKS.map(({ href, label, Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={pathname === href ? "page" : undefined}
+              className="group relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[0.6875rem] font-medium tracking-[0.01em] transition-[scale,opacity] duration-150 active:scale-95 active:opacity-70 aria-[current=page]:font-semibold motion-reduce:active:scale-100 sm:h-10 sm:py-0 sm:text-[0.9375rem] sm:tracking-normal"
+            >
+              <Icon aria-hidden className="size-5 group-aria-[current=page]:text-primary sm:hidden" />
+              {label}
+            </Link>
+          ))}
+        </Segments>
       </nav>
     </header>
   );

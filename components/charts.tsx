@@ -20,7 +20,7 @@ import { macroCalories, type Totals } from "@/lib/nutrition";
 const INK = "var(--foreground)";
 const SOFT = "var(--muted-foreground)";
 const FAINT = "var(--border)";
-const LABEL = "var(--card)";
+const LABEL = "var(--popover)";
 const MAIN = "var(--primary)";
 
 export type ChartDay = { date: string; isToday: boolean } & Partial<Totals>;
@@ -28,8 +28,8 @@ export type ChartDay = { date: string; isToday: boolean } & Partial<Totals>;
 const xAxis = (days: number) => ({
   dataKey: "date",
   tickLine: false,
-  axisLine: { stroke: INK, strokeWidth: 2 },
-  tick: { fill: INK, fontSize: 12 },
+  axisLine: { stroke: FAINT },
+  tick: { fill: SOFT, fontSize: 12 },
   minTickGap: 24,
   tickFormatter: (date: string) =>
     formatDate(date, days <= 8 ? { weekday: "short" } : { day: "numeric", month: "short" }),
@@ -59,15 +59,18 @@ const chart = (height: number) => ({
   margin: { top: 8, right: 4, bottom: 0, left: 0 },
 });
 
-/** A square bar. Today isn't finished, so it gets a lighter fill. */
+/** A softly rounded bar. Today isn't finished, so it gets a lighter fill. */
 function DayBar({ x, y, width, height, fill, payload }: BarShapeProps) {
   const top = Math.min(Number(y), Number(y) + Number(height));
+  const w = Math.max(0, Number(width));
+  const h = Math.abs(Number(height));
   return (
     <rect
       x={Number(x)}
       y={top}
-      width={Math.max(0, Number(width))}
-      height={Math.abs(Number(height))}
+      width={w}
+      height={h}
+      rx={Math.min(5, w / 3, h / 2)}
       fill={fill}
       fillOpacity={(payload as ChartDay).isToday ? 0.35 : 1}
     />
@@ -79,8 +82,8 @@ const StackedBar = (props: BarShapeProps) => <DayBar {...props} height={Math.max
 
 /** A white casing keeps the line visible where it crosses bars. */
 const levelLine = (y: number) => [
-  <ReferenceLine key="casing" y={y} stroke={LABEL} strokeWidth={5} zIndex={500} />,
-  <ReferenceLine key="line" y={y} stroke={INK} strokeWidth={2} zIndex={501} />,
+  <ReferenceLine key="casing" y={y} stroke={LABEL} strokeWidth={4} zIndex={500} />,
+  <ReferenceLine key="line" y={y} stroke={INK} strokeWidth={1.5} zIndex={501} />,
 ];
 
 type TooltipState<T> = { active?: boolean; payload?: readonly { payload?: T }[] };
@@ -90,8 +93,8 @@ function tooltip<T extends { date: string; isToday?: boolean }>(lines: (day: T) 
     const day = payload?.[0]?.payload;
     if (!active || !day) return null;
     return (
-      <div className="border-2 border-ink bg-label px-3 py-2 text-sm leading-snug">
-        <p className="font-extrabold">
+      <div className="glass rounded-2xl px-3.5 py-2.5 text-sm leading-snug">
+        <p className="font-semibold">
           {shortDate(day.date)}
           {day.isToday && ", so far"}
         </p>
@@ -113,9 +116,9 @@ function tooltip<T extends { date: string; isToday?: boolean }>(lines: (day: T) 
 export function ChartSection({ title, keys, children }: { title: string; keys?: ReactNode; children: ReactNode }) {
   return (
     <figure>
-      <figcaption className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <span className="text-lg font-extrabold">{title}</span>
-        <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm">{keys}</span>
+      <figcaption className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <span className="title">{title}</span>
+        <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-soft">{keys}</span>
       </figcaption>
       {children}
     </figure>
@@ -133,7 +136,7 @@ export function Key({ mark, children }: { mark: "line" | "trend" | "thin" | "das
   };
   return (
     <span className="flex items-center gap-1.5">
-      <span aria-hidden className={`inline-block ${lines[mark] ?? `size-2.5 ${mark}`}`} />
+      <span aria-hidden className={`inline-block ${lines[mark] ?? `size-2.5 rounded-full ${mark}`}`} />
       {children}
     </span>
   );
@@ -209,7 +212,7 @@ export function DeficitBars({ data, planned }: { data: DeficitDay[]; planned: nu
           : [`${deficit < 0 ? "Surplus" : "Deficit"} ${num(Math.abs(deficit))}`, `Planned ${num(planned)}`]
       )}
       <Bar dataKey="deficit" fill={MAIN} shape={DayBar} isAnimationActive={false} />
-      <ReferenceLine y={0} stroke={INK} strokeWidth={2} zIndex={500} />
+      <ReferenceLine y={0} stroke={SOFT} zIndex={500} />
       {levelLine(planned)}
     </BarChart>
   );
@@ -239,6 +242,8 @@ export function WeightChart({ data, goalKg }: { data: WeightDay[]; goalKg: numbe
         dataKey="trend"
         stroke={MAIN}
         strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
         connectNulls
         dot={single ? { r: 5, fill: MAIN, stroke: LABEL, strokeWidth: 2 } : false}
       />

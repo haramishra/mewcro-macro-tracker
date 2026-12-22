@@ -75,11 +75,11 @@ async function Progress() {
   }));
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-      <div className="label-surface space-y-6">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+      <div className="min-w-0 space-y-5">
         <Headline startKg={startKg} goalKg={goalKg} trend={trend} start={start} today={today} />
 
-        <div className="border-t-[6px] border-ink pt-4">
+        <div className="surface">
           <ChartSection
             title="Weight, kg"
             keys={
@@ -95,9 +95,9 @@ async function Progress() {
           </ChartSection>
         </div>
 
-        <section className="border-t-[6px] border-ink pt-4">
-          <h2 className="text-lg font-extrabold">Expected and actual loss</h2>
-          <dl className="mt-2 grid grid-cols-2 gap-4">
+        <section className="surface">
+          <h2 className="title">Expected and actual loss</h2>
+          <dl className="mt-3 grid grid-cols-2 gap-3">
             <Figure name="Expected from the log" value={counted ? `${num(expectedKg, 1)} kg` : "–"} />
             <Figure name="Actual on the scale" value={actualKg === null ? "–" : `${num(actualKg, 1)} kg`} />
           </dl>
@@ -109,7 +109,7 @@ async function Progress() {
           <p className="mt-1 text-sm text-soft">{basedOn}</p>
         </section>
 
-        <div className="border-t-[6px] border-ink pt-4">
+        <div className="surface">
           {counted > 0 ? (
             <ChartSection
               title={`Daily deficit${deficitFrom > start ? `, last ${DEFICIT_CHART_DAYS} days` : ""}`}
@@ -119,7 +119,7 @@ async function Progress() {
             </ChartSection>
           ) : (
             <>
-              <h2 className="text-lg font-extrabold">Daily deficit</h2>
+              <h2 className="title">Daily deficit</h2>
               <p className="mt-1">This fills in after your first full day of logging.</p>
             </>
           )}
@@ -128,9 +128,9 @@ async function Progress() {
           </p>
         </div>
 
-        <section className="border-t-[6px] border-ink">
+        <section className="surface">
           <h2 className="sr-only">Totals</h2>
-          <div className="-mt-px border-b border-ink">
+          <div className="-my-2.5">
             <Total name="Total deficit" value={counted ? `${num(usable.totalDeficit)} kcal` : "–"} />
             <Total
               name="Average daily deficit"
@@ -156,14 +156,14 @@ async function Progress() {
             />
           </div>
           {projection.status === "not_enough" && (
-            <p className="mt-2 text-sm text-soft">
+            <p className="mt-4 text-sm text-soft">
               The goal date needs weigh-ins spanning 14 days. So far they span {plural(projection.days, "day")}.
             </p>
           )}
         </section>
 
-        <section className="border-t-[6px] border-ink pt-4">
-          <h2 className="text-lg font-extrabold">Maintenance check</h2>
+        <section className="surface">
+          <h2 className="title">Maintenance check</h2>
           {check.estimate === null ? (
             <p className="mt-1">
               Needs {MAINTENANCE_CHECK_DAYS} full days of logging and weigh-ins spanning {MAINTENANCE_CHECK_DAYS} days,
@@ -172,7 +172,7 @@ async function Progress() {
             </p>
           ) : (
             <>
-              <dl className="mt-2 grid grid-cols-2 gap-4">
+              <dl className="mt-3 grid grid-cols-2 gap-3">
                 <Figure name="Saved" value={num(maintenance)} />
                 <Figure name="Last 28 days" value={num(check.estimate)} />
               </dl>
@@ -190,8 +190,8 @@ async function Progress() {
         </section>
       </div>
 
-      <section className="space-y-4">
-        <h2 className="border-b-4 border-ink pb-1 text-lg font-extrabold">Weigh-ins</h2>
+      <section className="surface space-y-4">
+        <h2 className="title">Weigh-ins</h2>
         <LogWeight key={today} today={today} />
         <WeighInList weighIns={[...weighIns].reverse()} today={today} />
       </section>
@@ -214,7 +214,7 @@ function Headline({
 }) {
   if (!trend) {
     return (
-      <section>
+      <section className="surface">
         <h2 className="display text-3xl leading-none">No weight logged</h2>
         <p className="mt-2">Log your weight to see your progress from {num(startKg, 1)} kg to {num(goalKg, 1)} kg.</p>
       </section>
@@ -223,10 +223,10 @@ function Headline({
   const lost = startKg - trend.kg;
   const percent = goalProgress(startKg, goalKg, trend.kg);
   return (
-    <section>
+    <section className="surface">
       <h2>
         <span className="display block text-6xl leading-none sm:text-7xl">{num(Math.abs(lost), 1)} kg</span>
-        <span className="mt-1 block text-lg font-bold">
+        <span className="mt-2 block text-lg text-soft">
           {Math.abs(lost) < 0.05 ? "change" : lost > 0 ? "lost" : "gained"} since {longDate(start)}
         </span>
       </h2>
@@ -236,17 +236,16 @@ function Headline({
           <strong className="text-lg">{num(trend.kg, 1)}</strong> trend
           {trend.date !== today && ` on ${shortDate(trend.date)}`}
         </p>
-        <div aria-hidden className="relative mt-1 h-3 bg-faint">
-          <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
-          <div className="absolute -inset-y-1.5 w-1 bg-ink" style={{ left: `${percent}%`, marginLeft: `-${percent / 25}px` }} />
+        <div aria-hidden className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-fill-strong">
+          <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
-        <div className="mt-1.5 flex justify-between text-sm">
+        <div className="mt-2 flex justify-between text-sm text-soft">
           <span>
-            <strong>{num(startKg, 1)}</strong> start
+            <strong className="text-ink">{num(startKg, 1)}</strong> start
           </span>
           <span>{num(percent)}% of the way</span>
           <span>
-            <strong>{num(goalKg, 1)}</strong> goal
+            <strong className="text-ink">{num(goalKg, 1)}</strong> goal
           </span>
         </div>
       </div>
@@ -256,9 +255,9 @@ function Headline({
 
 function Figure({ name, value }: { name: string; value: string }) {
   return (
-    <div className="border-t border-ink pt-1">
-      <dt className="text-sm">{name}</dt>
-      <dd className="text-3xl leading-tight font-black">{value}</dd>
+    <div className="rounded-2xl bg-fill px-4 py-3">
+      <dt className="text-sm text-soft">{name}</dt>
+      <dd className="display text-2xl leading-tight sm:text-3xl">{value}</dd>
     </div>
   );
 }

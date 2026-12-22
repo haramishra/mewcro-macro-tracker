@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -34,13 +35,13 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   return (
     <>
       <DateNav date={date} today={today} />
-      <div className="grid gap-8 lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10">
+      <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6">
         <div className="lg:col-start-2">
           <LogBox viewedDate={date} today={today} />
         </div>
 
         <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
-          <div className="lg:sticky lg:top-4">
+          <div className="lg:sticky lg:top-24">
             <NutritionLabel
               key={date}
               date={date}
@@ -52,7 +53,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           </div>
         </div>
 
-        <section aria-label="Weight" className="space-y-4 border-y border-ink py-4 lg:col-start-2">
+        <section aria-label="Weight" className="surface space-y-5 lg:col-start-2">
           {trend ? (
             <div>
               <p className="flex flex-wrap justify-between gap-x-4">
@@ -82,25 +83,30 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
 function DateNav({ date, today }: { date: string; today: string }) {
   const isToday = date === today;
   const next = addDays(date, 1);
-  const link = "py-2 underline underline-offset-4 hover:decoration-2";
+  const step =
+    "grid size-10 place-items-center rounded-full bg-fill transition-[scale,background-color] duration-150 hover:bg-fill-strong active:scale-95 motion-reduce:active:scale-100";
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+    <div className="mb-6 flex items-center justify-between gap-4">
       <h1 className="display text-4xl leading-none sm:text-5xl">
         {isToday ? "Today" : formatDate(date, { weekday: "short", day: "numeric", month: "short" })}
       </h1>
-      <nav aria-label="Day" className="flex gap-5">
-        <Link className={link} href={`/?date=${addDays(date, -1)}`}>
-          Previous day
-        </Link>
+      <nav aria-label="Day" className="flex items-center gap-2">
         {!isToday && (
-          <>
-            <Link className={link} href={next === today ? "/" : `/?date=${next}`}>
-              Next day
-            </Link>
-            <Link className={link} href="/">
-              Back to today
-            </Link>
-          </>
+          <Link className={`${step} w-auto px-4 text-sm font-semibold`} href="/" aria-label="Back to today">
+            Today
+          </Link>
+        )}
+        <Link className={step} href={`/?date=${addDays(date, -1)}`} aria-label="Previous day">
+          <ChevronLeft aria-hidden className="size-5" />
+        </Link>
+        {isToday ? (
+          <span aria-hidden className="grid size-10 place-items-center rounded-full bg-fill opacity-40">
+            <ChevronRight className="size-5" />
+          </span>
+        ) : (
+          <Link className={step} href={next === today ? "/" : `/?date=${next}`} aria-label="Next day">
+            <ChevronRight aria-hidden className="size-5" />
+          </Link>
         )}
       </nav>
     </div>

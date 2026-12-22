@@ -8,15 +8,19 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-archivo);
-  --font-heading: var(--font-archivo);
+  /* The platform's own font: San Francisco on Apple devices, with optical sizing built in. */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-sans);
+  /* Settles like a critically damped spring: fast start, no overshoot. */
+  --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* The label */
   --color-page: var(--background);
   --color-label: var(--card);
   --color-ink: var(--foreground);
   --color-soft: var(--muted-foreground);
   --color-faint: var(--border);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
 
   /* Macro data only. Never buttons or decoration. */
   --color-protein: var(--protein);
@@ -41,53 +45,87 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --radius-sm: 0;
-  --radius-md: 0;
-  --radius-lg: 0;
-  --radius-xl: 0;
 }
 
 :root {
-  --background: oklch(0.985 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(0.995 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(0.995 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --background: oklch(0.965 0.003 264);
+  --foreground: oklch(0.21 0.006 285);
+  /* Cards let the backdrop through. They need no blur, because the backdrop is already soft. */
+  --card: oklch(1 0 0 / 0.66);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  /* Floating layers that content scrolls under: navigation and chart tooltips. */
+  --glass: oklch(1 0 0 / 0.58);
+  --glass-filter: blur(24px) saturate(180%);
+  --glass-edge: oklch(1 0 0 / 0.7);
+  /* Controls inside a card. Grey, so white is never stacked on white. */
+  --fill: oklch(0.55 0.02 270 / 0.11);
+  --fill-strong: oklch(0.55 0.02 270 / 0.2);
   /* Red: actions, the current choice, calories and weight. */
   --primary: oklch(0.637 0.237 25.331);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.269 0 0);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
+  --secondary: var(--fill);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--fill);
+  --muted-foreground: oklch(0.47 0.015 270);
   --accent: oklch(0.637 0.237 25.331);
   --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.53 0.22 27.325);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.637 0.237 25.331);
+  --border: oklch(0.3 0.02 270 / 0.12);
+  --input: var(--border);
+  --ring: var(--foreground);
   /* Chosen so neighbours in the stacked bars stay apart for colorblind readers. */
   --protein: oklch(0.62 0.18 200);
   --carbs: oklch(0.7 0.2 60);
   --fat: oklch(0.65 0.15 280);
   --fiber: oklch(0.58 0.22 140);
-  --radius: 0;
+  --radius: 0.75rem;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --card: oklch(1 0 0);
+    --glass: oklch(1 0 0);
+    --glass-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --card: oklch(1 0 0);
+    --glass: oklch(1 0 0);
+    --glass-filter: none;
+    --glass-edge: var(--foreground);
+    --muted-foreground: oklch(0.35 0.015 270);
+    --border: oklch(0.3 0.02 270 / 0.6);
+  }
 }
 
 @layer base {
   * {
-    @apply border-ink;
+    @apply border-faint;
   }
   html {
     @apply bg-page font-sans text-ink;
     color-scheme: light;
     font-variant-numeric: tabular-nums;
+    interpolate-size: allow-keywords;
+  }
+  /* The colour the translucent surfaces pick up. It stays still while the page scrolls. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(60rem 42rem at -5% -10%, oklch(0.84 0.1 25 / 0.55), transparent 70%),
+      radial-gradient(56rem 44rem at 108% 12%, oklch(0.86 0.08 225 / 0.6), transparent 70%),
+      radial-gradient(64rem 44rem at 55% 115%, oklch(0.9 0.08 75 / 0.55), transparent 70%);
   }
   /* Black, because a red outline reads as an error. */
   :focus-visible {
-    outline: 3px solid var(--foreground);
+    outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
   /* Spinners take up room and invite accidental changes. */
@@ -102,25 +140,61 @@
   label:has(input[type="radio"]) {
     cursor: pointer;
   }
+  a,
+  button,
+  summary {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Opens and closes along the same path. Browsers without this just toggle. */
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      height 350ms var(--ease-fluid),
+      opacity 250ms ease,
+      content-visibility 350ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content {
+      transition: opacity 200ms ease;
+    }
+  }
+}
+
+@utility glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    0 0 0 0.5px oklch(0.3 0.02 270 / 0.1),
+    0 10px 30px -8px oklch(0.3 0.03 270 / 0.22);
 }
 
 @layer components {
-  /* Expanded and black: page titles and the calorie number. */
+  /* Page titles and the biggest numbers. Large type needs tighter tracking. */
   .display {
-    @apply font-black font-stretch-expanded tracking-tight;
+    @apply font-bold;
+    letter-spacing: -0.03em;
   }
-  .label-surface {
-    @apply border-2 border-ink bg-label p-4;
+  .title {
+    @apply text-lg leading-snug font-semibold;
+    letter-spacing: -0.015em;
+  }
+  .surface {
+    @apply rounded-3xl bg-card p-5 sm:p-6;
+    box-shadow:
+      inset 0 0 0 1px var(--glass-edge),
+      0 1px 2px oklch(0.3 0.03 270 / 0.04),
+      0 14px 36px -16px oklch(0.3 0.03 270 / 0.16);
   }
   .field {
-    @apply h-11 w-full min-w-0 border border-ink bg-label px-3 text-base text-ink placeholder:text-soft;
-  }
-  /* Fits the calorie number to the label it sits in: four digits fill the width. */
-  .calorie-number {
-    font-size: clamp(4.5rem, 31cqi, 9rem);
-    line-height: 0.82;
-  }
-  .calorie-number[data-long] {
-    font-size: clamp(3.5rem, 24cqi, 7rem);
+    @apply h-11 w-full min-w-0 rounded-xl border border-transparent bg-fill px-3 text-base text-ink transition-colors duration-150 placeholder:text-soft hover:bg-fill-strong aria-invalid:border-destructive contrast-more:border-ink;
   }
 }

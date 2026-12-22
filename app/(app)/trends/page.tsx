@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ChartSection, DailyBars, Key, MacroBars, type ChartDay } from "@/components/charts";
 import { Loading } from "@/components/loading";
+import { Segments } from "@/components/segments";
 import { getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, shortDate, todayIso } from "@/lib/dates";
 import { num, plural, signed } from "@/lib/format";
@@ -33,18 +34,20 @@ function Heading({ range }: { range?: number }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <h1 className="display text-4xl leading-none sm:text-5xl">Trends</h1>
-      <nav aria-label="Range" className="flex">
-        {RANGES.map((days) => (
-          <Link
-            key={days}
-            href={`/trends?range=${days}`}
-            scroll={false}
-            aria-current={days === range ? "true" : undefined}
-            className="-ml-px border border-ink bg-label px-4 py-2 font-semibold hover:bg-ink hover:text-label aria-[current=true]:relative aria-[current=true]:border-primary aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
-          >
-            {days} days
-          </Link>
-        ))}
+      <nav aria-label="Range" className="w-full rounded-full bg-fill p-1 sm:w-80">
+        <Segments active={RANGES.indexOf(range ?? -1)} count={RANGES.length}>
+          {RANGES.map((days) => (
+            <Link
+              key={days}
+              href={`/trends?range=${days}`}
+              scroll={false}
+              aria-current={days === range ? "true" : undefined}
+              className="relative rounded-full py-1.5 text-center text-[0.9375rem] font-medium transition-[scale,opacity] duration-150 active:scale-95 active:opacity-70 aria-[current=true]:font-semibold motion-reduce:active:scale-100"
+            >
+              {days} days
+            </Link>
+          ))}
+        </Segments>
       </nav>
     </div>
   );
@@ -74,10 +77,10 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
   return (
     <>
       <Heading range={range} />
-      <div className="label-surface space-y-6">
-        <section>
+      <div className="space-y-5">
+        <section className="surface">
           <h2 className="sr-only">Daily averages</h2>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
             <Summary name="Calories a day" value={average ? num(average.calories) : "–"} />
             <Summary name="Protein" value={average ? `${num(average.protein_g)} g` : "–"} />
             <Summary name="Carbs" value={average ? `${num(average.carbs_g)} g` : "–"} />
@@ -133,15 +136,15 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
 
         {days > 0 && (
           <Block>
-            <h2 className="text-lg font-extrabold">Average calories by meal</h2>
-            <dl className="mt-2 space-y-2">
+            <h2 className="title">Average calories by meal</h2>
+            <dl className="mt-3 space-y-2.5">
               {byType.map(({ type, calories }) => (
                 <div key={type} className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
                   <dt className="capitalize">{type}</dt>
                   <dd className="flex items-center gap-2">
                     <span
                       aria-hidden
-                      className="h-5 bg-primary"
+                      className="h-4 min-w-1 rounded-full bg-primary"
                       style={{ width: `calc((100% - 3.5rem) * ${largest ? calories / largest : 0})` }}
                     />
                     <strong>{num(calories)}</strong>
@@ -160,14 +163,14 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
 }
 
 const Block = ({ children }: { children: ReactNode }) => (
-  <div className="border-t-[6px] border-ink pt-4">{children}</div>
+  <div className="surface">{children}</div>
 );
 
 function Summary({ name, value }: { name: string; value: string }) {
   return (
-    <div className="border-t border-ink pt-1">
-      <dt className="text-sm">{name}</dt>
-      <dd className="text-2xl leading-tight font-black whitespace-nowrap">{value}</dd>
+    <div>
+      <dt className="text-sm text-soft">{name}</dt>
+      <dd className="display text-2xl leading-tight whitespace-nowrap">{value}</dd>
     </div>
   );
 }
@@ -182,11 +185,11 @@ const NAMES = {
 
 function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyReport>; profile: Profile }) {
   const { daysLogged, daysBefore, highest, lowest } = report;
-  const cell = "border-t border-ink py-1.5 text-right";
+  const cell = "border-t py-2.5 text-right";
   return (
-    <section className="border-t-[10px] border-ink pt-4">
-      <h2 className="display text-2xl leading-none sm:text-3xl">Weekly report</h2>
-      <p className="mt-2">
+    <section className="surface">
+      <h2 className="display text-2xl leading-tight">Weekly report</h2>
+      <p className="mt-1 text-soft">
         {shortDate(report.from)} to {shortDate(report.to)}, against the 7 days before.
       </p>
 
@@ -194,14 +197,14 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
         <p className="mt-3">Nothing was logged in the last 7 complete days, so there is no report yet.</p>
       ) : (
         <>
-          <table className="mt-3 w-full border-b border-ink">
+          <table className="mt-3 w-full border-b">
             <caption className="sr-only">Daily averages, last 7 days against the 7 before</caption>
-            <thead className="text-sm">
+            <thead className="text-sm text-soft">
               <tr>
-                <th className="py-1 text-left font-semibold">Average a day</th>
-                <th className="py-1 text-right font-semibold">Last 7</th>
-                <th className="py-1 text-right font-semibold">Before</th>
-                {report.comparable && <th className="py-1 text-right font-semibold">Change</th>}
+                <th className="py-2 text-left font-medium">Average a day</th>
+                <th className="py-2 text-right font-medium">Last 7</th>
+                <th className="py-2 text-right font-medium">Before</th>
+                {report.comparable && <th className="py-2 text-right font-medium">Change</th>}
               </tr>
             </thead>
             <tbody>
@@ -209,13 +212,13 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
                 const [name, unit] = NAMES[key];
                 return (
                   <tr key={key}>
-                    <th scope="row" className="border-t border-ink py-1.5 text-left font-extrabold">
+                    <th scope="row" className="border-t py-2.5 text-left font-medium">
                       {name}
                     </th>
                     <td className={cell}>{current === null ? "–" : `${num(current)}${unit}`}</td>
                     <td className={`${cell} text-soft`}>{previous === null ? "–" : `${num(previous)}${unit}`}</td>
                     {report.comparable && (
-                      <td className={`${cell} font-bold`}>
+                      <td className={`${cell} font-semibold`}>
                         {change === null ? "–" : signed(change)}
                         {percent !== null && <span className="font-normal max-sm:block"> ({signed(percent)}%)</span>}
                       </td>
@@ -232,7 +235,7 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
           </p>
 
           <div className="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-2">
-            <dl className="border-b border-ink">
+            <dl>
               <Line name="Average daily deficit">
                 {report.averageDeficit === null ? (
                   "No full days"
@@ -270,7 +273,7 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
                 )}
               </Line>
             </dl>
-            <dl className="self-start border-b border-ink">
+            <dl className="self-start">
               <Line name="Calories within 10% of target">
                 <Met count={report.met.calories} days={daysLogged} />
               </Line>
@@ -291,7 +294,7 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
 }
 
 const Line = ({ name, children }: { name: string; children: ReactNode }) => (
-  <div className="flex items-baseline justify-between gap-4 border-t border-ink py-1.5">
+  <div className="flex items-baseline justify-between gap-4 not-first:border-t py-2.5">
     <dt>{name}</dt>
     <dd className="text-right whitespace-nowrap">{children}</dd>
   </div>
@@ -306,10 +309,10 @@ const Met = ({ count, days }: { count: number; days: number }) => (
 function TopFoods({ title, foods, unit }: { title: string; foods: { name: string; amount: number }[]; unit: string }) {
   return (
     <div>
-      <h3 className="font-extrabold">{title}</h3>
-      <ol className="mt-1 border-b border-ink">
+      <h3 className="font-semibold">{title}</h3>
+      <ol className="mt-1">
         {foods.map((food, i) => (
-          <li key={food.name} className="flex items-baseline gap-3 border-t border-ink py-1.5">
+          <li key={food.name} className="flex items-baseline gap-3 not-first:border-t py-2.5">
             <span className="w-4 text-soft">{i + 1}</span>
             <span className="min-w-0 flex-1 break-words">{food.name}</span>
             <strong>
