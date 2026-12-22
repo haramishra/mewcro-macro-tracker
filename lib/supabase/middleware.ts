@@ -29,41 +29,25 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  // Do not run code between createServerClient and
-  // supabase.auth.getClaims(). A simple mistake could make it very hard to debug
-  // issues with users being randomly logged out.
-
-  // IMPORTANT: If you remove getClaims() and you use server-side rendering
-  // with the Supabase client, your users may be randomly logged out.
+  // Do not run code between createServerClient and supabase.auth.getClaims().
+  // Removing getClaims() would log users out at random.
   const { data } = await supabase.auth.getClaims()
-  const user = data?.claims
+  const signedIn = Boolean(data?.claims)
+  const onLogin = request.nextUrl.pathname === '/login'
+  // Server actions check auth themselves and return a message. A redirect here
+  // would throw away what was typed.
+  const isAction = request.headers.has('next-action')
 
-  if (
-    !user &&
-    !request.nextUrl.pathname.startsWith('/login') &&
-    !request.nextUrl.pathname.startsWith('/auth') &&
-    // the OAuth consent route sends unauthenticated visitors to the login page
-    // itself, so that it can preserve the authorization in the `next` parameter
-    request.nextUrl.pathname !== '/oauth/consent'
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
+  if (signedIn === onLogin && !isAction) {
     const url = request.nextUrl.clone()
-    url.pathname = '/auth/login'
-    return NextResponse.redirect(url)
+    url.pathname = signedIn ? '/' : '/login'
+    url.search = ''
+    const redirect = NextResponse.redirect(url)
+    // Keep any refreshed session cookies.
+    supabaseResponse.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie))
+    return redirect
   }
 
-  // IMPORTANT: You *must* return the supabaseResponse object as it is.
-  // If you're creating a new response object with NextResponse.next() make sure to:
-  // 1. Pass the request in it, like so:
-  //    const myNewResponse = NextResponse.next({ request })
-  // 2. Copy over the cookies, like so:
-  //    myNewResponse.cookies.setAll(supabaseResponse.cookies.getAll())
-  // 3. Change the myNewResponse object to fit your needs, but avoid changing
-  //    the cookies!
-  // 4. Finally:
-  //    return myNewResponse
-  // If this is not done, you may be causing the browser and server to go out
-  // of sync and terminate the user's session prematurely!
-
+  // Return supabaseResponse as it is, so the browser and server sessions stay in sync.
   return supabaseResponse
 }
