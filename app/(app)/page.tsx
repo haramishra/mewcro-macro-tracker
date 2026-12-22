@@ -1,69 +1,108 @@
-import Image from "next/image";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Loading } from "@/components/loading";
+import { LogBox } from "@/components/log-box";
+import { LogWeight } from "@/components/log-weight";
+import { MealList } from "@/components/meal-list";
+import { Bar, NutritionLabel } from "@/components/nutrition-label";
+import { getMeals, getWeighIns, requireProfile } from "@/lib/data";
+import { addDays, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
+import { num } from "@/lib/format";
+import { sumTotals } from "@/lib/nutrition";
+import { currentTrend, goalProgress } from "@/lib/progress";
 
-export default function Home() {
+export const metadata: Metadata = { title: "Today" };
+
+export default function TodayPage({ searchParams }: PageProps<"/">) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <Suspense fallback={<Loading />}>
+      <Today searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const profile = await requireProfile();
+  const today = todayIso();
+  const { date: asked } = await searchParams;
+  const date = isIsoDate(asked) && asked < today ? asked : today;
+  const [meals, weighIns] = await Promise.all([getMeals(date, date), getWeighIns()]);
+  const trend = currentTrend(weighIns, today);
+  const { start_weight_kg: startKg, goal_weight_kg: goalKg } = profile;
+
+  return (
+    <>
+      <DateNav date={date} today={today} />
+      <div className="grid gap-8 lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10">
+        <div className="lg:col-start-2">
+          <LogBox viewedDate={date} today={today} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+
+        <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
+          <div className="lg:sticky lg:top-4">
+            <NutritionLabel
+              key={date}
+              date={date}
+              isToday={date === today}
+              totals={sumTotals(meals)}
+              mealCount={meals.length}
+              profile={profile}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+          </div>
         </div>
-      </main>
+
+        <section aria-label="Weight" className="space-y-4 border-y border-ink py-4 lg:col-start-2">
+          {trend ? (
+            <div>
+              <p className="flex flex-wrap justify-between gap-x-4">
+                <span>
+                  Trend<span className="max-sm:hidden"> weight</span> <strong>{num(trend.kg, 1)} kg</strong>
+                  {trend.date !== today && <span className="text-soft"> on {shortDate(trend.date)}</span>}
+                </span>
+                <span>Goal {num(goalKg, 1)} kg</span>
+                <strong>{trend.kg > goalKg ? `${num(trend.kg - goalKg, 1)} kg to go` : "Goal reached"}</strong>
+              </p>
+              <Bar value={goalProgress(startKg, goalKg, trend.kg)} target={100} />
+            </div>
+          ) : (
+            <p className="text-soft">Log your weight to see how far there is to go.</p>
+          )}
+          <LogWeight today={today} />
+        </section>
+
+        <div className="lg:col-start-2">
+          <MealList meals={meals} today={today} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function DateNav({ date, today }: { date: string; today: string }) {
+  const isToday = date === today;
+  const next = addDays(date, 1);
+  const link = "py-2 underline underline-offset-4 hover:decoration-2";
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+      <h1 className="display text-4xl leading-none sm:text-5xl">
+        {isToday ? "Today" : formatDate(date, { weekday: "short", day: "numeric", month: "short" })}
+      </h1>
+      <nav aria-label="Day" className="flex gap-5">
+        <Link className={link} href={`/?date=${addDays(date, -1)}`}>
+          Previous day
+        </Link>
+        {!isToday && (
+          <>
+            <Link className={link} href={next === today ? "/" : `/?date=${next}`}>
+              Next day
+            </Link>
+            <Link className={link} href="/">
+              Back to today
+            </Link>
+          </>
+        )}
+      </nav>
     </div>
   );
 }
