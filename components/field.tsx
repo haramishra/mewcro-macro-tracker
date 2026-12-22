@@ -39,7 +39,7 @@ export function Field({
 export function Problem({ children }: { children?: ReactNode }) {
   return (
     <div role="alert" className="not-empty:mb-3">
-      {children && <p className="rounded-xl bg-destructive/8 px-3.5 py-2.5 text-sm font-medium text-destructive">{children}</p>}
+      {children && <p className="rounded-control bg-destructive/8 px-3 py-2 text-sm font-medium text-destructive">{children}</p>}
     </div>
   );
 }

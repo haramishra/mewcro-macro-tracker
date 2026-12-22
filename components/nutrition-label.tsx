@@ -36,7 +36,7 @@ export function LabelRow({
   children?: ReactNode;
 }) {
   return (
-    <div className={`not-first:border-t py-2.5 ${indent ? "ml-4" : ""}`}>
+    <div className={`not-first:border-t py-3 ${indent ? "ml-4" : ""}`}>
       <div className="flex items-baseline justify-between gap-3">
         <span>
           <span className={indent ? "text-soft" : "font-medium"}>{name}</span> {amount}
@@ -60,17 +60,17 @@ export function MacroShare({ totals }: { totals: Pick<Totals, "protein_g" | "car
   return (
     <div>
       <p className="text-sm font-medium">Where the calories come from</p>
-      <div aria-hidden className="mt-2.5 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+      <div aria-hidden className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full">
         {sum > 0 ? (
           parts.map((p) => <div key={p.name} className={p.color} style={{ width: `${(p.value / sum) * 100}%` }} />)
         ) : (
           <div className="w-full bg-fill-strong" />
         )}
       </div>
-      <dl className="mt-2.5 flex justify-between text-sm">
+      <dl className="mt-3 flex justify-between text-sm">
         {parts.map((p) => (
           <div key={p.name} className="flex items-center gap-1.5">
-            <span aria-hidden className={`size-2.5 rounded-full ${p.color}`} />
+            <span aria-hidden className={`size-2 rounded-full ${p.color}`} />
             <dt>{p.name}</dt>
             <dd className="font-semibold">{sum > 0 ? `${Math.round((p.value / sum) * 100)}%` : "–"}</dd>
           </div>
@@ -154,10 +154,12 @@ export function NutritionLabel({
         <span className="text-sm text-soft">{mealCount === 0 ? "No meals yet" : plural(mealCount, "meal")}</span>
       </div>
       <p className="text-sm text-soft">{formatDate(date, { weekday: "long", day: "numeric", month: "long" })}</p>
+      {/* The heavy rule from a printed nutrition label. Only here. */}
+      <div aria-hidden className="mt-3 h-2 bg-ink" />
 
       <CalorieRing value={calories} target={target} />
 
-      <dl className="mt-5 grid grid-cols-3 rounded-2xl bg-fill py-3 text-center">
+      <dl className="mt-6 grid grid-cols-3 rounded-xl bg-fill py-3 text-center">
         <Stat name="Maintenance" value={num(profile.maintenance_calories)} />
         <Stat name="Eaten" value={num(calories)} />
         <Stat
@@ -190,7 +192,7 @@ const LENGTH = 2 * Math.PI * RADIUS;
 function CalorieRing({ value, target }: { value: number; target: number }) {
   const share = target > 0 ? Math.min(1, value / target) : 0;
   return (
-    <div className="relative mx-auto mt-5 size-52">
+    <div className="relative mx-auto mt-6 size-52">
       <svg aria-hidden viewBox="0 0 200 200" fill="none" strokeWidth={16} className="size-full -rotate-90">
         <circle cx={100} cy={100} r={RADIUS} className="stroke-fill-strong" />
         {share > 0 && (
@@ -206,7 +208,7 @@ function CalorieRing({ value, target }: { value: number; target: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <p className={`display leading-none ${value > 9999 ? "text-4xl" : "text-5xl"}`}>{num(value)}</p>
-        <p className="mt-1.5 text-sm text-soft">of {num(target)} kcal</p>
+        <p className="mt-2 text-sm text-soft">of {num(target)} kcal</p>
         <p className="text-sm font-semibold">{leftOrOver(value, target)}</p>
       </div>
     </div>

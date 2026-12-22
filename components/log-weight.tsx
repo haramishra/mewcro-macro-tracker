@@ -33,10 +33,10 @@ export function LogWeight({ today }: { today: string }) {
   }
 
   return (
-    <form onSubmit={save}>
-      <div className="flex flex-wrap items-end gap-3">
+    <form onSubmit={save} className="@container">
+      <div className="flex flex-wrap items-end gap-2 @md:gap-3">
         <Field
-          className="w-28"
+          className="w-20 @md:w-28"
           label="Weight, kg"
           type="number"
           inputMode="decimal"
@@ -48,7 +48,7 @@ export function LogWeight({ today }: { today: string }) {
           onChange={(event) => setWeight(event.target.value)}
         />
         <Field
-          className="w-40"
+          className="min-w-36 flex-1 @md:max-w-40"
           label="Date"
           type="date"
           max={today}
@@ -56,12 +56,12 @@ export function LogWeight({ today }: { today: string }) {
           value={date}
           onChange={(event) => setDate(event.target.value)}
         />
-        <Button type="submit" variant="outline" disabled={busy}>
-          {busy ? "Saving…" : "Log weight"}
+        <Button type="submit" variant="outline" disabled={busy} aria-label="Log weight">
+          Log<span className="hidden @md:inline">&nbsp;weight</span>
         </Button>
       </div>
       <p role="status" className="text-sm text-soft not-empty:mt-2">
-        {saved ? "Weight saved." : ""}
+        {busy ? "Saving…" : saved ? "Weight saved" : ""}
       </p>
       <div className="has-[p]:mt-3 [&>*]:mb-0">
         <Problem>{problem}</Problem>

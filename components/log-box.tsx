@@ -50,7 +50,7 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
         </label>
         <textarea
           id="meal-text"
-          className="field block h-auto min-h-24 resize-y rounded-2xl px-4 py-3 text-lg leading-snug"
+          className="field block h-auto min-h-24 resize-y px-4 py-3 text-lg leading-snug"
           rows={3}
           maxLength={MAX_MEAL_TEXT}
           placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"
@@ -77,9 +77,12 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
                   </Link>
                 </>
               ) : savedOn ? (
-                "Saved."
+                "Saved"
               ) : (
-                <span className="hidden sm:inline">Cmd or Ctrl + Enter</span>
+                <span className="hidden items-center gap-1 sm:flex">
+                  <kbd className="keycap">Cmd or Ctrl</kbd>
+                  <kbd className="keycap">Enter</kbd>
+                </span>
               )}
             </p>
           </div>

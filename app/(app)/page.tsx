@@ -84,7 +84,7 @@ function DateNav({ date, today }: { date: string; today: string }) {
   const isToday = date === today;
   const next = addDays(date, 1);
   const step =
-    "grid size-10 place-items-center rounded-full bg-fill transition-[scale,background-color] duration-150 hover:bg-fill-strong active:scale-95 motion-reduce:active:scale-100";
+    "grid size-10 place-items-center rounded-control bg-fill transition-[scale,background-color] duration-150 hover:bg-fill-strong active:scale-95 motion-reduce:active:scale-100";
   return (
     <div className="mb-6 flex items-center justify-between gap-4">
       <h1 className="display text-4xl leading-none sm:text-5xl">
@@ -100,7 +100,7 @@ function DateNav({ date, today }: { date: string; today: string }) {
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
         {isToday ? (
-          <span aria-hidden className="grid size-10 place-items-center rounded-full bg-fill opacity-40">
+          <span aria-hidden className="grid size-10 place-items-center rounded-control bg-fill opacity-40">
             <ChevronRight className="size-5" />
           </span>
         ) : (

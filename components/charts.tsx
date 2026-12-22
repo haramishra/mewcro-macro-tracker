@@ -15,13 +15,14 @@ import {
 } from "recharts";
 import { formatDate, shortDate } from "@/lib/dates";
 import { num } from "@/lib/format";
-import { macroCalories, type Totals } from "@/lib/nutrition";
+import { macroCalories, wellOver, type Totals } from "@/lib/nutrition";
 
 const INK = "var(--foreground)";
 const SOFT = "var(--muted-foreground)";
 const FAINT = "var(--border)";
 const LABEL = "var(--popover)";
 const MAIN = "var(--primary)";
+const BAR = "var(--bar)";
 
 export type ChartDay = { date: string; isToday: boolean } & Partial<Totals>;
 
@@ -93,7 +94,7 @@ function tooltip<T extends { date: string; isToday?: boolean }>(lines: (day: T) 
     const day = payload?.[0]?.payload;
     if (!active || !day) return null;
     return (
-      <div className="glass rounded-2xl px-3.5 py-2.5 text-sm leading-snug">
+      <div className="floating rounded-xl px-3 py-2 text-sm leading-snug">
         <p className="font-semibold">
           {shortDate(day.date)}
           {day.isToday && ", so far"}
@@ -136,13 +137,13 @@ export function Key({ mark, children }: { mark: "line" | "trend" | "thin" | "das
   };
   return (
     <span className="flex items-center gap-1.5">
-      <span aria-hidden className={`inline-block ${lines[mark] ?? `size-2.5 rounded-full ${mark}`}`} />
+      <span aria-hidden className={`inline-block ${lines[mark] ?? `size-2 rounded-full ${mark}`}`} />
       {children}
     </span>
   );
 }
 
-const COLORS = { calories: MAIN, protein_g: "var(--protein)", fiber_g: "var(--fiber)" };
+const COLORS = { calories: BAR, protein_g: "var(--protein)", fiber_g: "var(--fiber)" };
 
 export function DailyBars({
   data,
@@ -169,7 +170,15 @@ export function DailyBars({
           ? ["Nothing logged"]
           : [`${name} ${num(day[nutrient])} ${unit}`, `Target ${num(target)} ${unit}`]
       )}
-      <Bar dataKey={nutrient} fill={COLORS[nutrient]} shape={DayBar} isAnimationActive={false} />
+      <Bar
+        dataKey={nutrient}
+        fill={COLORS[nutrient]}
+        shape={(props: BarShapeProps) => {
+          const over = nutrient === "calories" && wellOver((props.payload as ChartDay).calories ?? 0, target);
+          return <DayBar {...props} fill={over ? MAIN : COLORS[nutrient]} />;
+        }}
+        isAnimationActive={false}
+      />
       {levelLine(target)}
     </BarChart>
   );
@@ -211,7 +220,14 @@ export function DeficitBars({ data, planned }: { data: DeficitDay[]; planned: nu
           ? ["Not counted"]
           : [`${deficit < 0 ? "Surplus" : "Deficit"} ${num(Math.abs(deficit))}`, `Planned ${num(planned)}`]
       )}
-      <Bar dataKey="deficit" fill={MAIN} shape={DayBar} isAnimationActive={false} />
+      <Bar
+        dataKey="deficit"
+        fill={BAR}
+        shape={(props: BarShapeProps) => (
+          <DayBar {...props} fill={((props.payload as DeficitDay).deficit ?? 0) < 0 ? MAIN : BAR} />
+        )}
+        isAnimationActive={false}
+      />
       <ReferenceLine y={0} stroke={SOFT} zIndex={500} />
       {levelLine(planned)}
     </BarChart>

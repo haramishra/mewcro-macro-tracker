@@ -7,7 +7,7 @@ import { Segments } from "@/components/segments";
 import { getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, shortDate, todayIso } from "@/lib/dates";
 import { num, plural, signed } from "@/lib/format";
-import { averageByMealType, averageDays, groupByDay, weeklyReport } from "@/lib/nutrition";
+import { averageByMealType, averageDays, groupByDay, wellOver, weeklyReport } from "@/lib/nutrition";
 import { calorieTarget } from "@/lib/plan";
 import type { Profile } from "@/lib/schemas";
 
@@ -34,15 +34,15 @@ function Heading({ range }: { range?: number }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <h1 className="display text-4xl leading-none sm:text-5xl">Trends</h1>
-      <nav aria-label="Range" className="w-full rounded-full bg-fill p-1 sm:w-80">
-        <Segments active={RANGES.indexOf(range ?? -1)} count={RANGES.length}>
+      <nav aria-label="Range" className="w-full rounded-[0.875rem] bg-fill p-1 sm:w-80">
+        <Segments active={RANGES.indexOf(range ?? -1)} count={RANGES.length} highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]">
           {RANGES.map((days) => (
             <Link
               key={days}
               href={`/trends?range=${days}`}
               scroll={false}
               aria-current={days === range ? "true" : undefined}
-              className="relative rounded-full py-1.5 text-center text-[0.9375rem] font-medium transition-[scale,opacity] duration-150 active:scale-95 active:opacity-70 aria-[current=true]:font-semibold motion-reduce:active:scale-100"
+              className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium transition-[scale,opacity] duration-150 active:scale-95 active:opacity-70 aria-[current=true]:font-semibold motion-reduce:active:scale-100"
             >
               {days} days
             </Link>
@@ -70,6 +70,7 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
   const data: ChartDay[] = [...dates, today].map((date) => ({ date, isToday: date === today, ...byDay.get(date) }));
   const hasData = data.some((day) => day.calories !== undefined);
   const target = calorieTarget(profile);
+  const anyOver = data.some((day) => wellOver(day.calories ?? 0, target));
   const byType = averageByMealType(meals.filter((meal) => meal.eaten_on >= dates[0] && meal.eaten_on < today));
   const largest = Math.max(...byType.map((type) => type.calories));
   const report = weeklyReport({ meals, weighIns, profile, today });
@@ -89,14 +90,22 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
             <Summary name="Days logged" value={`${days} of ${range}`} />
           </dl>
           <p className="mt-2 text-sm text-soft">
-            Averages use logged days only, and leave out today because it isn&apos;t finished.
+            Averages use logged days only, and leave out today because it isn&apos;t finished
           </p>
         </section>
 
         {hasData ? (
           <>
             <Block>
-              <ChartSection title="Calories per day" keys={<Key mark="line">Target {num(target)}</Key>}>
+              <ChartSection
+                title="Calories per day"
+                keys={
+                  <>
+                    {anyOver && <Key mark="bg-primary">More than 10% over</Key>}
+                    <Key mark="line">Target {num(target)}</Key>
+                  </>
+                }
+              >
                 <DailyBars data={data} nutrient="calories" name="Calories" unit="kcal" target={target} height={260} />
               </ChartSection>
             </Block>
@@ -137,14 +146,14 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
         {days > 0 && (
           <Block>
             <h2 className="title">Average calories by meal</h2>
-            <dl className="mt-3 space-y-2.5">
+            <dl className="mt-3 space-y-3">
               {byType.map(({ type, calories }) => (
                 <div key={type} className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
                   <dt className="capitalize">{type}</dt>
                   <dd className="flex items-center gap-2">
                     <span
                       aria-hidden
-                      className="h-4 min-w-1 rounded-full bg-primary"
+                      className={`h-4 min-w-1 rounded-sm ${calories === largest ? "bg-primary" : "bg-bar"}`}
                       style={{ width: `calc((100% - 3.5rem) * ${largest ? calories / largest : 0})` }}
                     />
                     <strong>{num(calories)}</strong>
@@ -152,7 +161,7 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-sm text-soft">Per logged day, so the four add up to your daily average.</p>
+            <p className="mt-2 text-sm text-soft">Per logged day, so the four add up to your daily average</p>
           </Block>
         )}
 
@@ -185,12 +194,12 @@ const NAMES = {
 
 function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyReport>; profile: Profile }) {
   const { daysLogged, daysBefore, highest, lowest } = report;
-  const cell = "border-t py-2.5 text-right";
+  const cell = "border-t py-3 text-right";
   return (
     <section className="surface">
       <h2 className="display text-2xl leading-tight">Weekly report</h2>
       <p className="mt-1 text-soft">
-        {shortDate(report.from)} to {shortDate(report.to)}, against the 7 days before.
+        {shortDate(report.from)} to {shortDate(report.to)}, against the 7 days before
       </p>
 
       {daysLogged === 0 ? (
@@ -212,7 +221,7 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
                 const [name, unit] = NAMES[key];
                 return (
                   <tr key={key}>
-                    <th scope="row" className="border-t py-2.5 text-left font-medium">
+                    <th scope="row" className="border-t py-3 text-left font-medium">
                       {name}
                     </th>
                     <td className={cell}>{current === null ? "–" : `${num(current)}${unit}`}</td>
@@ -230,7 +239,7 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
           </table>
           <p className="mt-2 text-sm text-soft">
             {report.comparable
-              ? `Based on ${plural(daysLogged, "logged day")} against ${daysBefore}.`
+              ? `Based on ${plural(daysLogged, "logged day")} against ${daysBefore}`
               : `Too few days to compare: ${daysLogged} logged in the last 7 and ${daysBefore} in the 7 before. It takes ${report.minDays} in each.`}
           </p>
 
@@ -294,7 +303,7 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
 }
 
 const Line = ({ name, children }: { name: string; children: ReactNode }) => (
-  <div className="flex items-baseline justify-between gap-4 not-first:border-t py-2.5">
+  <div className="flex items-baseline justify-between gap-4 not-first:border-t py-3">
     <dt>{name}</dt>
     <dd className="text-right whitespace-nowrap">{children}</dd>
   </div>
@@ -312,7 +321,7 @@ function TopFoods({ title, foods, unit }: { title: string; foods: { name: string
       <h3 className="font-semibold">{title}</h3>
       <ol className="mt-1">
         {foods.map((food, i) => (
-          <li key={food.name} className="flex items-baseline gap-3 not-first:border-t py-2.5">
+          <li key={food.name} className="flex items-baseline gap-3 not-first:border-t py-3">
             <span className="w-4 text-soft">{i + 1}</span>
             <span className="min-w-0 flex-1 break-words">{food.name}</span>
             <strong>

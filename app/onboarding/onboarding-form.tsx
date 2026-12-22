@@ -119,9 +119,9 @@ export function OnboardingForm({ today }: { today: string }) {
       <p className="text-sm text-soft">
         Step {step + 1} of {STEPS.length}
       </p>
-      <div aria-hidden className="mt-2.5 flex gap-1.5">
+      <div aria-hidden className="mt-3 flex gap-1">
         {STEPS.map(({ title }, i) => (
-          <div key={title} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-primary" : "bg-fill-strong"}`} />
+          <div key={title} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= step ? "bg-primary" : "bg-fill-strong"}`} />
         ))}
       </div>
       <h1 ref={heading} tabIndex={-1} className="display mt-6 mb-5 text-3xl leading-tight outline-none sm:text-4xl">
@@ -134,7 +134,7 @@ export function OnboardingForm({ today }: { today: string }) {
 
       {step === MAINTENANCE && (
         <div className="space-y-5">
-          <p>The calories that keep your weight steady.</p>
+          <p>The calories that keep your weight steady</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Button
               variant="outline"

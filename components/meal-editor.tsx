@@ -113,7 +113,7 @@ export function MealEditor({
                   {item.name}
                   {caloriesLookOff(item) && (
                     <span
-                      className="ml-2 inline-block rounded-full bg-fill-strong px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                      className="ml-2 inline-block rounded-sm bg-fill-strong px-2 py-0.5 text-xs font-medium whitespace-nowrap"
                       title="The calories don't match the protein, carbs and fat"
                     >
                       Check this
@@ -171,7 +171,7 @@ export function MealEditor({
         <span className="title">Meal total</span>
         <span className="display text-3xl leading-none">{num(totals.calories)} kcal</span>
       </div>
-      <p className="mt-1.5 text-sm text-soft">
+      <p className="mt-2 text-sm text-soft">
         Protein {num(totals.protein_g)} g, carbs {num(totals.carbs_g)} g, fat {num(totals.fat_g)} g, fiber{" "}
         {num(totals.fiber_g)} g, sugar {num(totals.sugar_g)} g, saturated fat {num(totals.saturated_fat_g)} g, sodium{" "}
         {num(totals.sodium_mg)} mg

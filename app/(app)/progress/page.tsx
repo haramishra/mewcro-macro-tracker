@@ -60,8 +60,8 @@ async function Progress() {
   const expectedKg = expectedLossKg(usable.totalDeficit);
   const basedOn =
     usable.totalDays > 0
-      ? `Based on ${counted} of ${plural(usable.totalDays, "day")}.`
-      : "Counting starts once your first day is over.";
+      ? `Based on ${counted} of ${plural(usable.totalDays, "day")}`
+      : "Counting starts once your first day is over";
 
   const trendDays = trend ? daysBetween(start, trend.date) : 0;
   const projection = projectGoal({ weighIns, goalKg, today });
@@ -113,7 +113,12 @@ async function Progress() {
           {counted > 0 ? (
             <ChartSection
               title={`Daily deficit${deficitFrom > start ? `, last ${DEFICIT_CHART_DAYS} days` : ""}`}
-              keys={<Key mark="line">Planned {num(planned)}</Key>}
+              keys={
+                <>
+                  {usable.days.some((day) => day.deficit < 0) && <Key mark="bg-primary">Surplus</Key>}
+                  <Key mark="line">Planned {num(planned)}</Key>
+                </>
+              }
             >
               <DeficitBars data={deficitDays} planned={planned} />
             </ChartSection>
@@ -124,13 +129,13 @@ async function Progress() {
             </>
           )}
           <p className="mt-2 text-sm text-soft">
-            {basedOn} Left out: today, days with no meals, and days under half of maintenance.
+            {basedOn}. Left out: today, days with no meals, and days under half of maintenance.
           </p>
         </div>
 
         <section className="surface">
           <h2 className="sr-only">Totals</h2>
-          <div className="-my-2.5">
+          <div className="-my-3">
             <Total name="Total deficit" value={counted ? `${num(usable.totalDeficit)} kcal` : "–"} />
             <Total
               name="Average daily deficit"
@@ -182,7 +187,7 @@ async function Progress() {
                   : "The two are within 100, so the saved number holds up."}
               </p>
               <p className="mt-1 text-sm text-soft">
-                Based on {check.usableDays} of {check.totalDays} days.
+                Based on {check.usableDays} of {check.totalDays} days
               </p>
               {check.differs && <UpdateMaintenance estimate={check.estimate} />}
             </>
@@ -236,7 +241,7 @@ function Headline({
           <strong className="text-lg">{num(trend.kg, 1)}</strong> trend
           {trend.date !== today && ` on ${shortDate(trend.date)}`}
         </p>
-        <div aria-hidden className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-fill-strong">
+        <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-fill-strong">
           <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
         <div className="mt-2 flex justify-between text-sm text-soft">
@@ -255,7 +260,7 @@ function Headline({
 
 function Figure({ name, value }: { name: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-fill px-4 py-3">
+    <div className="rounded-xl bg-fill px-4 py-3">
       <dt className="text-sm text-soft">{name}</dt>
       <dd className="display text-2xl leading-tight sm:text-3xl">{value}</dd>
     </div>

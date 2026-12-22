@@ -3,11 +3,11 @@ import { addDays } from "./dates";
 export const KCAL_PER_KG = 7700;
 
 export const ACTIVITY_LEVELS = {
-  sedentary: { multiplier: 1.2, label: "Sedentary", description: "Desk job, little or no exercise." },
-  light: { multiplier: 1.375, label: "Light", description: "Light exercise or long walks 1 to 3 days a week." },
-  moderate: { multiplier: 1.55, label: "Moderate", description: "Proper exercise 3 to 5 days a week." },
-  very_active: { multiplier: 1.725, label: "Very active", description: "Hard exercise 6 or 7 days a week." },
-  extra_active: { multiplier: 1.9, label: "Extra active", description: "Physical job, or training twice a day." },
+  sedentary: { multiplier: 1.2, label: "Sedentary", description: "Desk job, little or no exercise" },
+  light: { multiplier: 1.375, label: "Light", description: "Light exercise or long walks 1 to 3 days a week" },
+  moderate: { multiplier: 1.55, label: "Moderate", description: "Proper exercise 3 to 5 days a week" },
+  very_active: { multiplier: 1.725, label: "Very active", description: "Hard exercise 6 or 7 days a week" },
+  extra_active: { multiplier: 1.9, label: "Extra active", description: "Physical job, or training twice a day" },
 } as const;
 
 export type ActivityLevel = keyof typeof ACTIVITY_LEVELS;

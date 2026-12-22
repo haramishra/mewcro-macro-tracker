@@ -98,7 +98,7 @@ function Choices<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex gap-3 rounded-2xl border border-transparent bg-fill px-4 py-3 transition-[background-color,border-color,scale] duration-150 hover:bg-fill-strong active:scale-[0.99] motion-reduce:active:scale-100 contrast-more:border-ink has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            className="flex gap-3 rounded-xl border border-transparent bg-fill px-4 py-3 transition-[background-color,border-color,scale] duration-150 hover:bg-fill-strong active:scale-[0.99] motion-reduce:active:scale-100 contrast-more:border-ink has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"
@@ -196,7 +196,7 @@ export function WeightFields({ draft, errors, set, startLabel }: FieldProps & { 
         max={todayIso()}
         value={draft.start_date}
         error={errors.start_date}
-        hint="All progress counts from here."
+        hint="All progress counts from here"
         onChange={(event) => set({ start_date: event.target.value })}
       />
     </div>
@@ -242,7 +242,7 @@ export function DeficitFields({
         />
       </div>
       {errors.deficit_calories && <p className="text-sm font-semibold text-destructive">{errors.deficit_calories}</p>}
-      <div aria-live="polite" className="rounded-2xl bg-fill px-4 py-1">
+      <div aria-live="polite" className="rounded-xl bg-fill px-4 py-1">
         <LabelRow name="Daily calorie target" detail={<Figure>{ready ? num(target) : "–"}</Figure>} />
         <LabelRow
           name="Expected loss per week"
@@ -266,7 +266,7 @@ function Warnings({ maintenance, deficit, bmrKcal, kg }: { maintenance: number; 
   const { belowBmr, tooFast, suggestedDeficit } = planWarnings({ maintenance, deficit, bmr: bmrKcal, kg });
   if (!belowBmr && !tooFast) return null;
   return (
-    <div role="status" className="space-y-1 rounded-2xl bg-primary/10 px-4 py-3 text-sm">
+    <div role="status" className="space-y-1 rounded-xl bg-primary/10 px-4 py-3 text-sm">
       {belowBmr && (
         <p>
           {num(maintenance - deficit)} is below your BMR of {num(bmrKcal)}, the energy your body uses at rest.
@@ -365,5 +365,5 @@ export function PlanLabel({ profile }: { profile: Profile }) {
 }
 
 const PlanGroup = ({ children }: { children: ReactNode }) => (
-  <div className="rounded-2xl bg-fill px-4 py-1">{children}</div>
+  <div className="rounded-xl bg-fill px-4 py-1">{children}</div>
 );

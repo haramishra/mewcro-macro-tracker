@@ -13,7 +13,7 @@ const FIRST = 7;
 /** Newest first. */
 export function WeighInList({ weighIns, today }: { weighIns: WeighIn[]; today: string }) {
   const [all, setAll] = useState(false);
-  if (weighIns.length === 0) return <p className="text-soft">No weigh-ins yet.</p>;
+  if (weighIns.length === 0) return <p className="text-soft">No weigh-ins yet</p>;
   return (
     <div>
       <ul>

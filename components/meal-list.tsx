@@ -98,9 +98,9 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
         </summary>
 
         <div className="space-y-4 pb-4 pl-4">
-          <ul className="rounded-2xl bg-fill px-4">
+          <ul className="rounded-xl bg-fill px-4">
             {meal.items.map((item, i) => (
-              <li key={i} className="not-first:border-t py-2.5">
+              <li key={i} className="not-first:border-t py-3">
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="min-w-0 break-words">
                     <span className="font-medium">{item.name}</span>{" "}
@@ -108,7 +108,7 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
                       {item.quantity}, {num(item.grams)} g
                     </span>
                     {caloriesLookOff(item) && (
-                      <span className="ml-2 inline-block rounded-full bg-fill-strong px-2 py-0.5 text-xs font-medium">Check this</span>
+                      <span className="ml-2 inline-block rounded-sm bg-fill-strong px-2 py-0.5 text-xs font-medium">Check this</span>
                     )}
                   </span>
                   <span className="shrink-0">{num(item.calories)}</span>
