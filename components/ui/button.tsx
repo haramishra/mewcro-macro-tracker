@@ -7,8 +7,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-ink text-label hover:bg-label hover:text-ink",
-        outline: "bg-label text-ink hover:bg-ink hover:text-label aria-pressed:bg-ink aria-pressed:text-label",
+        default: "border-primary bg-primary text-primary-foreground hover:border-destructive hover:bg-destructive",
+        outline:
+          "bg-label text-ink hover:bg-ink hover:text-label aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground",
         link: "border-transparent underline underline-offset-4 hover:decoration-2",
       },
       size: {

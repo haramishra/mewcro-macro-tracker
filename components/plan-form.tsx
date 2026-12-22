@@ -98,11 +98,11 @@ function Choices<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="-mt-px flex gap-3 border border-ink px-3 py-2.5 has-checked:bg-ink has-checked:text-label has-focus-visible:relative has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            className="-mt-px flex gap-3 border border-ink px-3 py-2.5 has-checked:relative has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:relative has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"
-              className="mt-1 size-4 shrink-0 accent-label outline-none"
+              className="mt-1 size-4 shrink-0 accent-primary outline-none"
               name={name}
               value={option.value}
               checked={value === option.value}
@@ -116,7 +116,7 @@ function Choices<T extends string>({
         ))}
       </div>
       {error && (
-        <p id={id} className="mt-1 text-sm font-semibold">
+        <p id={id} className="mt-1 text-sm font-semibold text-destructive">
           {error}
         </p>
       )}
@@ -241,7 +241,7 @@ export function DeficitFields({
           onChange={(event) => set({ deficit_calories: event.target.value })}
         />
       </div>
-      {errors.deficit_calories && <p className="text-sm font-semibold">{errors.deficit_calories}</p>}
+      {errors.deficit_calories && <p className="text-sm font-semibold text-destructive">{errors.deficit_calories}</p>}
       <div aria-live="polite" className="border-b border-ink">
         <LabelRow name="Daily calorie target" detail={<Figure>{ready ? num(target) : "–"}</Figure>} />
         <LabelRow
@@ -266,7 +266,7 @@ function Warnings({ maintenance, deficit, bmrKcal, kg }: { maintenance: number; 
   const { belowBmr, tooFast, suggestedDeficit } = planWarnings({ maintenance, deficit, bmr: bmrKcal, kg });
   if (!belowBmr && !tooFast) return null;
   return (
-    <div role="status" className="space-y-1 border-l-4 border-ink pl-3 text-sm">
+    <div role="status" className="space-y-1 border-l-4 border-primary pl-3 text-sm">
       {belowBmr && (
         <p>
           {num(maintenance - deficit)} is below your BMR of {num(bmrKcal)}, the energy your body uses at rest.

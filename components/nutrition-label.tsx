@@ -7,7 +7,7 @@ import { macroCalories, NUTRIENTS, type Totals } from "@/lib/nutrition";
 import { calorieTarget } from "@/lib/plan";
 import type { Profile } from "@/lib/schemas";
 
-export function Bar({ value, target, className = "bg-ink" }: { value: number; target: number; className?: string }) {
+export function Bar({ value, target, className = "bg-primary" }: { value: number; target: number; className?: string }) {
   const width = target > 0 ? Math.min(100, (value / target) * 100) : 0;
   return (
     <div aria-hidden className="mt-1 h-1.5 bg-faint">

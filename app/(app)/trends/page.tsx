@@ -40,7 +40,7 @@ function Heading({ range }: { range?: number }) {
             href={`/trends?range=${days}`}
             scroll={false}
             aria-current={days === range ? "true" : undefined}
-            className="-ml-px border border-ink bg-label px-4 py-2 font-semibold hover:bg-ink hover:text-label aria-[current=true]:bg-ink aria-[current=true]:text-label"
+            className="-ml-px border border-ink bg-label px-4 py-2 font-semibold hover:bg-ink hover:text-label aria-[current=true]:relative aria-[current=true]:border-primary aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground"
           >
             {days} days
           </Link>
@@ -141,7 +141,7 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
                   <dd className="flex items-center gap-2">
                     <span
                       aria-hidden
-                      className="h-5 bg-ink"
+                      className="h-5 bg-primary"
                       style={{ width: `calc((100% - 3.5rem) * ${largest ? calories / largest : 0})` }}
                     />
                     <strong>{num(calories)}</strong>

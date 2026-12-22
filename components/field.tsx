@@ -27,7 +27,7 @@ export function Field({
         {unit && <span className="text-sm whitespace-nowrap text-soft">{unit}</span>}
       </div>
       {note && (
-        <p id={`${id}-note`} className={error ? "mt-1 text-sm font-semibold" : "mt-1 text-sm text-soft"}>
+        <p id={`${id}-note`} className={error ? "mt-1 text-sm font-semibold text-destructive" : "mt-1 text-sm text-soft"}>
           {note}
         </p>
       )}
@@ -39,7 +39,7 @@ export function Field({
 export function Problem({ children }: { children?: ReactNode }) {
   return (
     <div role="alert" className="not-empty:mb-3">
-      {children && <p className="border-l-4 border-ink pl-3 text-sm font-semibold">{children}</p>}
+      {children && <p className="border-l-4 border-destructive pl-3 text-sm font-semibold text-destructive">{children}</p>}
     </div>
   );
 }

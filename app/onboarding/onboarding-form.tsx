@@ -121,7 +121,7 @@ export function OnboardingForm({ today }: { today: string }) {
       </p>
       <div aria-hidden className="mt-1.5 flex gap-1">
         {STEPS.map(({ title }, i) => (
-          <div key={title} className={`h-2 flex-1 ${i <= step ? "bg-ink" : "bg-faint"}`} />
+          <div key={title} className={`h-2 flex-1 ${i <= step ? "bg-primary" : "bg-faint"}`} />
         ))}
       </div>
       <h1 ref={heading} tabIndex={-1} className="display mt-4 mb-5 text-3xl leading-none outline-none sm:text-4xl">

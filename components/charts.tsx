@@ -17,10 +17,11 @@ import { formatDate, shortDate } from "@/lib/dates";
 import { num } from "@/lib/format";
 import { macroCalories, type Totals } from "@/lib/nutrition";
 
-const INK = "#14170f";
-const SOFT = "#5a6152";
-const FAINT = "#d4d8cd";
-const LABEL = "#ffffff";
+const INK = "var(--foreground)";
+const SOFT = "var(--muted-foreground)";
+const FAINT = "var(--border)";
+const LABEL = "var(--card)";
+const MAIN = "var(--primary)";
 
 export type ChartDay = { date: string; isToday: boolean } & Partial<Totals>;
 
@@ -122,9 +123,10 @@ export function ChartSection({ title, keys, children }: { title: string; keys?: 
 }
 
 /** One entry of a chart key: a mark and its name. */
-export function Key({ mark, children }: { mark: "line" | "thin" | "dashed" | "dot" | string; children: ReactNode }) {
+export function Key({ mark, children }: { mark: "line" | "trend" | "thin" | "dashed" | "dot" | string; children: ReactNode }) {
   const lines: Record<string, string> = {
     line: "h-0.5 w-5 bg-ink",
+    trend: "h-0.5 w-5 bg-primary",
     thin: "h-0.5 w-5 bg-soft/60",
     dashed: "w-5 border-t-2 border-dashed border-soft",
     dot: "size-2 rounded-full bg-soft/50",
@@ -137,7 +139,7 @@ export function Key({ mark, children }: { mark: "line" | "thin" | "dashed" | "do
   );
 }
 
-const COLORS = { calories: INK, protein_g: "#c8371f", fiber_g: "#0f7c7c" };
+const COLORS = { calories: MAIN, protein_g: "var(--protein)", fiber_g: "var(--fiber)" };
 
 export function DailyBars({
   data,
@@ -185,9 +187,9 @@ export function MacroBars({ data }: { data: ChartDay[] }) {
           ? ["Nothing logged"]
           : [`Protein ${num(day.protein_g)} g`, `Carbs ${num(day.carbs_g!)} g`, `Fat ${num(day.fat_g!)} g`]
       )}
-      <Bar dataKey="protein" fill="#c8371f" {...bar} />
-      <Bar dataKey="carbs" fill="#b97a00" {...bar} />
-      <Bar dataKey="fat" fill="#3b5ba9" {...bar} />
+      <Bar dataKey="protein" fill="var(--protein)" {...bar} />
+      <Bar dataKey="carbs" fill="var(--carbs)" {...bar} />
+      <Bar dataKey="fat" fill="var(--fat)" {...bar} />
     </BarChart>
   );
 }
@@ -206,7 +208,7 @@ export function DeficitBars({ data, planned }: { data: DeficitDay[]; planned: nu
           ? ["Not counted"]
           : [`${deficit < 0 ? "Surplus" : "Deficit"} ${num(Math.abs(deficit))}`, `Planned ${num(planned)}`]
       )}
-      <Bar dataKey="deficit" fill={SOFT} shape={DayBar} isAnimationActive={false} />
+      <Bar dataKey="deficit" fill={MAIN} shape={DayBar} isAnimationActive={false} />
       <ReferenceLine y={0} stroke={INK} strokeWidth={2} zIndex={500} />
       {levelLine(planned)}
     </BarChart>
@@ -235,10 +237,10 @@ export function WeightChart({ data, goalKg }: { data: WeightDay[]; goalKg: numbe
       <Line
         {...line}
         dataKey="trend"
-        stroke={INK}
+        stroke={MAIN}
         strokeWidth={3}
         connectNulls
-        dot={single ? { r: 5, fill: INK, stroke: LABEL, strokeWidth: 2 } : false}
+        dot={single ? { r: 5, fill: MAIN, stroke: LABEL, strokeWidth: 2 } : false}
       />
     </ComposedChart>
   );

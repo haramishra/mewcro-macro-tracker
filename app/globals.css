@@ -12,19 +12,20 @@
   --font-heading: var(--font-archivo);
 
   /* The label */
-  --color-page: #dde5d3;
-  --color-label: #ffffff;
-  --color-ink: #14170f;
-  --color-soft: #5a6152;
-  --color-faint: #d4d8cd;
+  --color-page: var(--background);
+  --color-label: var(--card);
+  --color-ink: var(--foreground);
+  --color-soft: var(--muted-foreground);
+  --color-faint: var(--border);
 
   /* Macro data only. Never buttons or decoration. */
-  --color-protein: #c8371f;
-  --color-carbs: #b97a00;
-  --color-fat: #3b5ba9;
-  --color-fiber: #0f7c7c;
+  --color-protein: var(--protein);
+  --color-carbs: var(--carbs);
+  --color-fat: var(--fat);
+  --color-fiber: var(--fiber);
 
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -47,24 +48,31 @@
 }
 
 :root {
-  --background: #dde5d3;
-  --foreground: #14170f;
-  --card: #ffffff;
-  --card-foreground: #14170f;
-  --popover: #ffffff;
-  --popover-foreground: #14170f;
-  --primary: #14170f;
-  --primary-foreground: #ffffff;
-  --secondary: #ffffff;
-  --secondary-foreground: #14170f;
-  --muted: #eef1e9;
-  --muted-foreground: #5a6152;
-  --accent: #eef1e9;
-  --accent-foreground: #14170f;
-  --destructive: #14170f;
-  --border: #14170f;
-  --input: #14170f;
-  --ring: #14170f;
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(0.995 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(0.995 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  /* Red: actions, the current choice, calories and weight. */
+  --primary: oklch(0.637 0.237 25.331);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.269 0 0);
+  --muted: oklch(0.968 0.007 247.896);
+  --muted-foreground: oklch(0.554 0.046 257.417);
+  --accent: oklch(0.637 0.237 25.331);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.929 0.013 255.508);
+  --input: oklch(0.929 0.013 255.508);
+  --ring: oklch(0.637 0.237 25.331);
+  /* Chosen so neighbours in the stacked bars stay apart for colorblind readers. */
+  --protein: oklch(0.62 0.18 200);
+  --carbs: oklch(0.7 0.2 60);
+  --fat: oklch(0.65 0.15 280);
+  --fiber: oklch(0.58 0.22 140);
   --radius: 0;
 }
 
@@ -77,6 +85,7 @@
     color-scheme: light;
     font-variant-numeric: tabular-nums;
   }
+  /* Black, because a red outline reads as an error. */
   :focus-visible {
     outline: 3px solid var(--foreground);
     outline-offset: 2px;

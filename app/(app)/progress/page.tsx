@@ -84,7 +84,7 @@ async function Progress() {
             title="Weight, kg"
             keys={
               <>
-                <Key mark="line">Trend</Key>
+                <Key mark="trend">Trend</Key>
                 <Key mark="dot">Weigh-in</Key>
                 <Key mark="dashed">Planned</Key>
                 <Key mark="thin">Goal {num(goalKg, 1)}</Key>
@@ -237,7 +237,7 @@ function Headline({
           {trend.date !== today && ` on ${shortDate(trend.date)}`}
         </p>
         <div aria-hidden className="relative mt-1 h-3 bg-faint">
-          <div className="h-full bg-ink" style={{ width: `${percent}%` }} />
+          <div className="h-full bg-primary" style={{ width: `${percent}%` }} />
           <div className="absolute -inset-y-1.5 w-1 bg-ink" style={{ left: `${percent}%`, marginLeft: `-${percent / 25}px` }} />
         </div>
         <div className="mt-1.5 flex justify-between text-sm">
