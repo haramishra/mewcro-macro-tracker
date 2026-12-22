@@ -38,7 +38,10 @@ export async function updateSession(request: NextRequest) {
   // would throw away what was typed.
   const isAction = request.headers.has('next-action')
 
-  if (signedIn === onLogin && !isAction) {
+  // The emailed sign-in link lands here signed out, and needs its ?code= kept.
+  const isCallback = request.nextUrl.pathname === '/auth/callback'
+
+  if (signedIn === onLogin && !isAction && !isCallback) {
     const url = request.nextUrl.clone()
     url.pathname = signedIn ? '/' : '/login'
     url.search = ''

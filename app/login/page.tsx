@@ -1,15 +1,33 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Problem } from "@/components/field";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-10">
       <div className="surface">
         <h1 className="display mt-2 mb-7 text-center text-4xl leading-none">mewcro</h1>
-        <LoginForm />
+        <LoginForm
+          linkProblem={
+            <Suspense>
+              <LinkProblem searchParams={searchParams} />
+            </Suspense>
+          }
+        />
       </div>
     </main>
+  );
+}
+
+/** Shown when /auth/callback couldn't sign the user in. */
+async function LinkProblem({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
+  if ((await searchParams).problem !== "link") return null;
+  return (
+    <Problem>
+      That sign-in link didn&apos;t work. It may be old or already used. Send a new one and open it in this browser.
+    </Problem>
   );
 }
