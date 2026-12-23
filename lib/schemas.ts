@@ -26,10 +26,16 @@ export const itemSchema = z.object({
 /** What Gemini must return. Also used to build its response schema. */
 export const analysisSchema = z.object({
   is_food: z.boolean(),
-  title: z.string().describe("Short name, such as 'Dal, rice and curd'"),
-  meal_type: z.enum(MEAL_TYPES),
-  eaten_on: isoDate.describe("YYYY-MM-DD"),
-  items: z.array(itemSchema),
+  meals: z
+    .array(
+      z.object({
+        title: z.string().describe("Short name, such as 'Dal, rice and curd'"),
+        meal_type: z.enum(MEAL_TYPES),
+        eaten_on: isoDate.describe("YYYY-MM-DD"),
+        items: z.array(itemSchema),
+      })
+    )
+    .describe("One entry per meal described, in the order eaten"),
 });
 
 export const mealInputSchema = z.object({

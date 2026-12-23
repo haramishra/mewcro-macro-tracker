@@ -12,10 +12,13 @@ import { Button } from "./ui/button";
 
 const DAYS = ["Today", "Yesterday"] as const;
 
+type Draft = { id: number; meal: MealInput };
+
 export function LogBox({ viewedDate, today }: { viewedDate: string; today: string }) {
   const [text, setText] = useState("");
   const [day, setDay] = useState<(typeof DAYS)[number]>("Today");
-  const [draft, setDraft] = useState<MealInput | null>(null);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [reviewCount, setReviewCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [savedOn, setSavedOn] = useState<string | null>(null);
@@ -29,23 +32,33 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
     try {
       const result = await analyzeMeal(text);
       // On "Today" the text can still name another day, such as "Monday's lunch".
-      if (result.ok) setDraft(day === "Yesterday" ? { ...result.draft, eaten_on: addDays(todayIso(), -1) } : result.draft);
-      else setProblem(result.error);
+      if (result.ok) {
+        const yesterday = addDays(todayIso(), -1);
+        setDrafts(
+          result.drafts.map((meal, id) => ({ id, meal: day === "Yesterday" ? { ...meal, eaten_on: yesterday } : meal }))
+        );
+        setReviewCount(result.drafts.length);
+      } else setProblem(result.error);
     } catch {
       setProblem("Couldn't reach the server. Your text is still here.");
     }
     setBusy(false);
   }
 
-  async function save(meal: MealInput) {
+  const removeDraft = (id: number) => setDrafts((current) => current.filter((draft) => draft.id !== id));
+
+  async function save(id: number, meal: MealInput) {
     const result = await saveMeal(meal);
     if (result.ok) {
-      setDraft(null);
+      removeDraft(id);
+      // The text is locked until every draft is dealt with, so this can't lose a meal still in review.
       setText("");
       setSavedOn(meal.eaten_on);
     }
     return result;
   }
+
+  const reviewing = drafts.length > 0;
 
   return (
     <div className="space-y-5">
@@ -55,7 +68,7 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
             What did you eat?
           </label>
           <fieldset
-            disabled={busy || draft !== null}
+            disabled={busy || reviewing}
             className="w-full rounded-[0.875rem] bg-fill p-1 transition-opacity disabled:opacity-50 sm:w-56"
           >
             <legend className="sr-only">Day you ate it</legend>
@@ -85,13 +98,13 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
           maxLength={MAX_MEAL_TEXT}
           placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"
           value={text}
-          readOnly={busy || draft !== null}
+          readOnly={busy || reviewing}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) analyze(event);
           }}
         />
-        {!draft && (
+        {!reviewing && (
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button type="submit" disabled={busy || !text.trim()}>
               {busy ? "Working it out…" : problem ? "Try again" : "Work it out"}
@@ -121,17 +134,20 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
           <Problem>{problem}</Problem>
         </div>
       </form>
-      {draft && (
+      {drafts.map(({ id, meal }) => (
         <MealEditor
+          key={id}
           className="surface motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-97 motion-safe:slide-in-from-top-3 origin-top duration-350 ease-fluid"
-          meal={draft}
+          meal={meal}
           today={today}
-          heading="Review before saving"
+          heading={
+            reviewCount > 1 ? `Meal ${id + 1} of ${reviewCount}. Review and save each one.` : "Review before saving"
+          }
           discardLabel="Discard"
-          onSave={save}
-          onDiscard={() => setDraft(null)}
+          onSave={(edited) => save(id, edited)}
+          onDiscard={() => removeDraft(id)}
         />
-      )}
+      ))}
     </div>
   );
 }

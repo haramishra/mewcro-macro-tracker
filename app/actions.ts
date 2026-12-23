@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
 import { longDate, todayIso } from "@/lib/dates";
-import { estimateMeal } from "@/lib/gemini";
+import { estimateMeals } from "@/lib/gemini";
 import { sumTotals } from "@/lib/nutrition";
 import { energySchema, MAX_MEAL_TEXT, mealInputSchema, profileSchema, weighInSchema } from "@/lib/schemas";
 import type { MealInput, Profile, WeighInInput } from "@/lib/schemas";
@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 
 type Failure = { ok: false; error: string };
 export type Result = { ok: true } | Failure;
-export type AnalyzeResult = { ok: true; draft: MealInput } | Failure;
+export type AnalyzeResult = { ok: true; drafts: MealInput[] } | Failure;
 
 const SIGNED_OUT: Failure = { ok: false, error: "You're signed out. Open the login page in another tab, sign in, then try again here." };
 const fail = (error: string): Failure => ({ ok: false, error });
@@ -26,21 +26,27 @@ async function signedIn() {
 
 const refreshEverything = () => revalidatePath("/", "layout");
 
-/** Returns a draft to review. Saves nothing. */
+/** Returns one draft per meal described, to review. Saves nothing. */
 export async function analyzeMeal(text: string): Promise<AnalyzeResult> {
   if (!(await signedIn())) return SIGNED_OUT;
   const parsed = z.string().trim().min(1).max(MAX_MEAL_TEXT).safeParse(text);
   if (!parsed.success) return fail(`Describe what you ate in 1 to ${MAX_MEAL_TEXT} characters.`);
 
   try {
-    const { is_food, ...draft } = await estimateMeal(parsed.data);
-    if (!is_food || draft.items.length === 0) {
+    const analysis = await estimateMeals(parsed.data);
+    const meals = analysis.meals.filter((meal) => meal.items.length > 0);
+    if (!analysis.is_food || meals.length === 0) {
       return fail("That doesn't look like food or drink. Describe what you ate and try again.");
     }
-    if (draft.eaten_on > todayIso()) {
-      return fail(`That reads as ${longDate(draft.eaten_on)}, which is in the future. Log it once you've eaten it.`);
+    const today = todayIso();
+    const future = meals.find((meal) => meal.eaten_on > today);
+    if (future) {
+      return fail(`That reads as ${longDate(future.eaten_on)}, which is in the future. Log it once you've eaten it.`);
     }
-    return { ok: true, draft: { ...draft, title: draft.title.trim() || "Meal", raw_text: parsed.data } };
+    return {
+      ok: true,
+      drafts: meals.map((meal) => ({ ...meal, title: meal.title.trim() || "Meal", raw_text: parsed.data })),
+    };
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Something went wrong. Try again.");
   }
