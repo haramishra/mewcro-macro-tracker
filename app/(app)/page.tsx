@@ -5,13 +5,14 @@ import { Suspense } from "react";
 import { Loading } from "@/components/loading";
 import { LogBox } from "@/components/log-box";
 import { LogWeight } from "@/components/log-weight";
+import { MacroHistory } from "@/components/macro-history";
 import { MealList } from "@/components/meal-list";
 import { Bar, NutritionLabel } from "@/components/nutrition-label";
-import { getMeals, getWeighIns, requireProfile } from "@/lib/data";
-import { addDays, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
+import { getMacrosSince, getMeals, getWeighIns, requireProfile } from "@/lib/data";
+import { addDays, dateRange, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
 import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
-import { sumTotals } from "@/lib/nutrition";
+import { sumTotals, type Macros } from "@/lib/nutrition";
 import { currentTrend, goalProgress } from "@/lib/progress";
 
 export const metadata: Metadata = { title: "Today" };
@@ -75,12 +76,31 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           </section>
         )}
 
-        <div className="lg:col-start-2">
+        <div className="min-w-0 space-y-5 lg:col-start-2">
           <MealList meals={meals} today={today} />
+          <Suspense fallback={<Loading />}>
+            <MacroChart today={today} />
+          </Suspense>
         </div>
       </div>
     </>
   );
+}
+
+/** Always ends today, whichever day is open above. */
+async function MacroChart({ today }: { today: string }) {
+  const from = addDays(today, -90);
+  const byDay = new Map<string, Macros>();
+  for (const { eaten_on, protein_g, carbs_g, fat_g } of await getMacrosSince(from)) {
+    const sum = byDay.get(eaten_on) ?? { protein_g: 0, carbs_g: 0, fat_g: 0 };
+    byDay.set(eaten_on, {
+      protein_g: sum.protein_g + protein_g,
+      carbs_g: sum.carbs_g + carbs_g,
+      fat_g: sum.fat_g + fat_g,
+    });
+  }
+  const data = dateRange(from, today).map((date) => ({ date, isToday: date === today, ...byDay.get(date) }));
+  return <MacroHistory data={data} />;
 }
 
 function DateNav({ date, today }: { date: string; today: string }) {

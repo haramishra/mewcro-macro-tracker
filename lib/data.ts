@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { WEIGHT_TRACKING } from "./features";
-import type { Meal } from "./nutrition";
+import type { Macros, Meal } from "./nutrition";
 import type { Profile, WeighIn } from "./schemas";
 import { createClient } from "./supabase/server";
 
@@ -53,6 +53,20 @@ export async function getCaloriesSince(from: string) {
     supabase
       .from("meals")
       .select("eaten_on, calories")
+      .gte("eaten_on", from)
+      .order("eaten_on")
+      .order("id")
+      .range(start, end)
+  );
+}
+
+/** Just the macros of each meal, for the chart on Today. */
+export async function getMacrosSince(from: string) {
+  const supabase = await createClient();
+  return allRows<{ eaten_on: string } & Macros>("meals", (start, end) =>
+    supabase
+      .from("meals")
+      .select("eaten_on, protein_g, carbs_g, fat_g")
       .gte("eaten_on", from)
       .order("eaten_on")
       .order("id")

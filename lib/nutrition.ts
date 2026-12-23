@@ -16,6 +16,7 @@ export const NUTRIENTS = [
 
 export type Nutrient = (typeof NUTRIENTS)[number];
 export type Totals = Record<Nutrient, number>;
+export type Macros = Pick<Totals, "protein_g" | "carbs_g" | "fat_g">;
 export type DayMeal = Totals & { eaten_on: string };
 export type Meal = DayMeal & {
   id: string;
