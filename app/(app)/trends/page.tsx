@@ -6,6 +6,7 @@ import { Loading } from "@/components/loading";
 import { Segments } from "@/components/segments";
 import { getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, shortDate, todayIso } from "@/lib/dates";
+import { WEIGHT_TRACKING } from "@/lib/features";
 import { num, plural, signed } from "@/lib/format";
 import { averageByMealType, averageDays, groupByDay, wellOver, weeklyReport } from "@/lib/nutrition";
 import { calorieTarget } from "@/lib/plan";
@@ -258,13 +259,15 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
               <Line name="Deficit counted">
                 {report.deficitDays} of 7 days
               </Line>
-              <Line name="Change in trend weight">
-                {report.trendChange === null ? (
-                  "Not enough weigh-ins"
-                ) : (
-                  <strong>{signed(report.trendChange, 1)} kg</strong>
-                )}
-              </Line>
+              {WEIGHT_TRACKING && (
+                <Line name="Change in trend weight">
+                  {report.trendChange === null ? (
+                    "Not enough weigh-ins"
+                  ) : (
+                    <strong>{signed(report.trendChange, 1)} kg</strong>
+                  )}
+                </Line>
+              )}
               <Line name="Highest day">
                 {highest && (
                   <>

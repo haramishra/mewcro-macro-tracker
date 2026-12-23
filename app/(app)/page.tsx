@@ -9,6 +9,7 @@ import { MealList } from "@/components/meal-list";
 import { Bar, NutritionLabel } from "@/components/nutrition-label";
 import { getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
+import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
 import { sumTotals } from "@/lib/nutrition";
 import { currentTrend, goalProgress } from "@/lib/progress";
@@ -53,24 +54,26 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           </div>
         </div>
 
-        <section aria-label="Weight" className="surface space-y-5 lg:col-start-2">
-          {trend ? (
-            <div>
-              <p className="flex flex-wrap justify-between gap-x-4">
-                <span>
-                  Trend<span className="max-sm:hidden"> weight</span> <strong>{num(trend.kg, 1)} kg</strong>
-                  {trend.date !== today && <span className="text-soft"> on {shortDate(trend.date)}</span>}
-                </span>
-                <span>Goal {num(goalKg, 1)} kg</span>
-                <strong>{trend.kg > goalKg ? `${num(trend.kg - goalKg, 1)} kg to go` : "Goal reached"}</strong>
-              </p>
-              <Bar value={goalProgress(startKg, goalKg, trend.kg)} target={100} />
-            </div>
-          ) : (
-            <p className="text-soft">Log your weight to see how far there is to go.</p>
-          )}
-          <LogWeight key={today} today={today} />
-        </section>
+        {WEIGHT_TRACKING && (
+          <section aria-label="Weight" className="surface space-y-5 lg:col-start-2">
+            {trend ? (
+              <div>
+                <p className="flex flex-wrap justify-between gap-x-4">
+                  <span>
+                    Trend<span className="max-sm:hidden"> weight</span> <strong>{num(trend.kg, 1)} kg</strong>
+                    {trend.date !== today && <span className="text-soft"> on {shortDate(trend.date)}</span>}
+                  </span>
+                  <span>Goal {num(goalKg, 1)} kg</span>
+                  <strong>{trend.kg > goalKg ? `${num(trend.kg - goalKg, 1)} kg to go` : "Goal reached"}</strong>
+                </p>
+                <Bar value={goalProgress(startKg, goalKg, trend.kg)} target={100} />
+              </div>
+            ) : (
+              <p className="text-soft">Log your weight to see how far there is to go.</p>
+            )}
+            <LogWeight key={today} today={today} />
+          </section>
+        )}
 
         <div className="lg:col-start-2">
           <MealList meals={meals} today={today} />

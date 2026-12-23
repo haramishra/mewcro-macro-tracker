@@ -16,6 +16,7 @@ import {
   type Errors,
 } from "@/components/plan-form";
 import { Button } from "@/components/ui/button";
+import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
 import { profileSchema, type Profile } from "@/lib/schemas";
 
@@ -78,7 +79,9 @@ export function SettingsForm({ profile, trendKg, today }: { profile: Profile; tr
       </Section>
       <Section title="Weight">
         <WeightFields {...fields} startLabel="Starting weight" />
-        <p className="mt-3 text-sm text-soft">Changing these doesn&apos;t change your weigh-ins. Edit those on Progress.</p>
+        {WEIGHT_TRACKING && (
+          <p className="mt-3 text-sm text-soft">Changing these doesn&apos;t change your weigh-ins. Edit those on Progress.</p>
+        )}
       </Section>
       <Section title="Maintenance calories">
         <Field

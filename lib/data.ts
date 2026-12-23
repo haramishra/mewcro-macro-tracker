@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { WEIGHT_TRACKING } from "./features";
 import type { Meal } from "./nutrition";
 import type { Profile, WeighIn } from "./schemas";
 import { createClient } from "./supabase/server";
@@ -59,8 +60,9 @@ export async function getCaloriesSince(from: string) {
   );
 }
 
-/** Every weigh-in, oldest first. */
+/** Every weigh-in, oldest first. None while weight tracking is off. */
 export async function getWeighIns(): Promise<WeighIn[]> {
+  if (!WEIGHT_TRACKING) return [];
   const supabase = await createClient();
   return allRows<WeighIn>("weigh-ins", (start, end) =>
     supabase.from("weigh_ins").select("id, weighed_on, weight_kg").order("weighed_on").range(start, end)

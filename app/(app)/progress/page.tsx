@@ -8,6 +8,7 @@ import { UpdateMaintenance } from "@/components/update-maintenance";
 import { WeighInList } from "@/components/weigh-in-list";
 import { getCaloriesSince, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, daysBetween, longDate, shortDate, todayIso } from "@/lib/dates";
+import { WEIGHT_TRACKING } from "@/lib/features";
 import { num, plural } from "@/lib/format";
 import { weeklyLossKg } from "@/lib/plan";
 import {
@@ -75,39 +76,43 @@ async function Progress() {
   }));
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+    <div className={WEIGHT_TRACKING ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start" : "max-w-3xl"}>
       <div className="min-w-0 space-y-5">
-        <Headline startKg={startKg} goalKg={goalKg} trend={trend} start={start} today={today} />
+        {WEIGHT_TRACKING && <Headline startKg={startKg} goalKg={goalKg} trend={trend} start={start} today={today} />}
 
-        <div className="surface">
-          <ChartSection
-            title="Weight, kg"
-            keys={
-              <>
-                <Key mark="trend">Trend</Key>
-                <Key mark="dot">Weigh-in</Key>
-                <Key mark="dashed">Planned</Key>
-                <Key mark="thin">Goal {num(goalKg, 1)}</Key>
-              </>
-            }
-          >
-            <WeightChart data={weightDays(profile, weighIns, today)} goalKg={goalKg} />
-          </ChartSection>
-        </div>
+        {WEIGHT_TRACKING && (
+          <div className="surface">
+            <ChartSection
+              title="Weight, kg"
+              keys={
+                <>
+                  <Key mark="trend">Trend</Key>
+                  <Key mark="dot">Weigh-in</Key>
+                  <Key mark="dashed">Planned</Key>
+                  <Key mark="thin">Goal {num(goalKg, 1)}</Key>
+                </>
+              }
+            >
+              <WeightChart data={weightDays(profile, weighIns, today)} goalKg={goalKg} />
+            </ChartSection>
+          </div>
+        )}
 
-        <section className="surface">
-          <h2 className="title">Expected and actual loss</h2>
-          <dl className="mt-3 grid grid-cols-2 gap-3">
-            <Figure name="Expected from the log" value={counted ? `${num(expectedKg, 1)} kg` : "–"} />
-            <Figure name="Actual on the scale" value={actualKg === null ? "–" : `${num(actualKg, 1)} kg`} />
-          </dl>
-          <p className="mt-3">
-            {actualKg === null
-              ? "Log your weight to compare the two."
-              : explainGap({ expectedKg, actualKg, counted, total: usable.totalDays })}
-          </p>
-          <p className="mt-1 text-sm text-soft">{basedOn}</p>
-        </section>
+        {WEIGHT_TRACKING && (
+          <section className="surface">
+            <h2 className="title">Expected and actual loss</h2>
+            <dl className="mt-3 grid grid-cols-2 gap-3">
+              <Figure name="Expected from the log" value={counted ? `${num(expectedKg, 1)} kg` : "–"} />
+              <Figure name="Actual on the scale" value={actualKg === null ? "–" : `${num(actualKg, 1)} kg`} />
+            </dl>
+            <p className="mt-3">
+              {actualKg === null
+                ? "Log your weight to compare the two."
+                : explainGap({ expectedKg, actualKg, counted, total: usable.totalDays })}
+            </p>
+            <p className="mt-1 text-sm text-soft">{basedOn}</p>
+          </section>
+        )}
 
         <div className="surface">
           {counted > 0 ? (
@@ -142,64 +147,74 @@ async function Progress() {
               value={counted ? num(usable.totalDeficit / counted) : "–"}
               plan={`planned ${num(planned)}`}
             />
-            <Total
-              name="Average weekly loss"
-              value={actualKg !== null && trendDays >= 7 ? `${num((actualKg / trendDays) * 7, 2)} kg` : "Needs a week"}
-              plan={`planned ${num(weeklyLossKg(planned), 2)} kg`}
-            />
-            <Total
-              name="Projected goal date"
-              value={
-                projection.status === "ok"
-                  ? longDate(projection.date)
-                  : projection.status === "reached"
-                    ? "Goal reached"
-                    : projection.status === "not_losing"
-                      ? "No projection at the current pace"
-                      : "Not yet"
-              }
-            />
+            {WEIGHT_TRACKING ? (
+              <>
+                <Total
+                  name="Average weekly loss"
+                  value={actualKg !== null && trendDays >= 7 ? `${num((actualKg / trendDays) * 7, 2)} kg` : "Needs a week"}
+                  plan={`planned ${num(weeklyLossKg(planned), 2)} kg`}
+                />
+                <Total
+                  name="Projected goal date"
+                  value={
+                    projection.status === "ok"
+                      ? longDate(projection.date)
+                      : projection.status === "reached"
+                        ? "Goal reached"
+                        : projection.status === "not_losing"
+                          ? "No projection at the current pace"
+                          : "Not yet"
+                  }
+                />
+              </>
+            ) : (
+              <Total name="Expected loss" value={counted ? `${num(expectedKg, 1)} kg` : "–"} />
+            )}
           </div>
-          {projection.status === "not_enough" && (
+          {WEIGHT_TRACKING && projection.status === "not_enough" && (
             <p className="mt-4 text-sm text-soft">
               The goal date needs weigh-ins spanning 14 days. So far they span {plural(projection.days, "day")}.
             </p>
           )}
         </section>
 
-        <section className="surface">
-          <h2 className="title">Maintenance check</h2>
-          {check.estimate === null ? (
-            <p className="mt-1">
-              Needs {MAINTENANCE_CHECK_DAYS} full days of logging and weigh-ins spanning {MAINTENANCE_CHECK_DAYS} days,
-              within the last 28. So far: {plural(check.usableDays, "full day")}, and weigh-ins spanning{" "}
-              {plural(check.weighInDays, "day")}.
-            </p>
-          ) : (
-            <>
-              <dl className="mt-3 grid grid-cols-2 gap-3">
-                <Figure name="Saved" value={num(maintenance)} />
-                <Figure name="Last 28 days" value={num(check.estimate)} />
-              </dl>
-              <p className="mt-3">
-                {check.differs
-                  ? `What you ate and lost points to a maintenance ${num(Math.abs(check.estimate - maintenance))} ${check.estimate > maintenance ? "higher" : "lower"} than the saved number. Updating it recalculates your whole history.`
-                  : "The two are within 100, so the saved number holds up."}
+        {WEIGHT_TRACKING && (
+          <section className="surface">
+            <h2 className="title">Maintenance check</h2>
+            {check.estimate === null ? (
+              <p className="mt-1">
+                Needs {MAINTENANCE_CHECK_DAYS} full days of logging and weigh-ins spanning {MAINTENANCE_CHECK_DAYS} days,
+                within the last 28. So far: {plural(check.usableDays, "full day")}, and weigh-ins spanning{" "}
+                {plural(check.weighInDays, "day")}.
               </p>
-              <p className="mt-1 text-sm text-soft">
-                Based on {check.usableDays} of {check.totalDays} days
-              </p>
-              {check.differs && <UpdateMaintenance estimate={check.estimate} />}
-            </>
-          )}
-        </section>
+            ) : (
+              <>
+                <dl className="mt-3 grid grid-cols-2 gap-3">
+                  <Figure name="Saved" value={num(maintenance)} />
+                  <Figure name="Last 28 days" value={num(check.estimate)} />
+                </dl>
+                <p className="mt-3">
+                  {check.differs
+                    ? `What you ate and lost points to a maintenance ${num(Math.abs(check.estimate - maintenance))} ${check.estimate > maintenance ? "higher" : "lower"} than the saved number. Updating it recalculates your whole history.`
+                    : "The two are within 100, so the saved number holds up."}
+                </p>
+                <p className="mt-1 text-sm text-soft">
+                  Based on {check.usableDays} of {check.totalDays} days
+                </p>
+                {check.differs && <UpdateMaintenance estimate={check.estimate} />}
+              </>
+            )}
+          </section>
+        )}
       </div>
 
-      <section className="surface space-y-4">
-        <h2 className="title">Weigh-ins</h2>
-        <LogWeight key={today} today={today} />
-        <WeighInList weighIns={[...weighIns].reverse()} today={today} />
-      </section>
+      {WEIGHT_TRACKING && (
+        <section className="surface space-y-4">
+          <h2 className="title">Weigh-ins</h2>
+          <LogWeight key={today} today={today} />
+          <WeighInList weighIns={[...weighIns].reverse()} today={today} />
+        </section>
+      )}
     </div>
   );
 }
