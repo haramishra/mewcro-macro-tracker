@@ -2,6 +2,8 @@
   <rect width="512" height="512" rx="116" fill="#fb2c36"/>
   <g transform="translate(256 256) scale(1.25) translate(-256 -256)" stroke="#fff" stroke-linejoin="round">
     <path d="M136.7 248.6L134 108L210.3 160.9ZM375.3 248.6L378 108L301.7 160.9Z" fill="#fff" stroke-width="28"/>
-    <circle cx="256" cy="274" r="122" fill="#fb2c36" stroke-width="46"/>
+    <circle cx="256" cy="274" r="145" fill="#fff" stroke="none"/>
+    <g fill="#fb2c36" stroke="none"><ellipse cx="198" cy="256" rx="20" ry="28"/><ellipse cx="314" cy="256" rx="20" ry="28"/></g>
+    <path d="M218 294q9.5 19 19 19t19 -19q9.5 19 19 19t19 -19" fill="none" stroke="#fb2c36" stroke-width="14" stroke-linecap="round"/>
   </g>
 </svg>
