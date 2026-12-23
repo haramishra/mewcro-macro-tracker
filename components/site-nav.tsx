@@ -3,6 +3,7 @@
 import { ChartColumn, Settings, TrendingDown, Utensils } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { LogoMark } from "./logo";
 import { Segments } from "./segments";
 
 const LINKS = [
@@ -17,7 +18,10 @@ export function SiteNav() {
   const pathname = usePathname();
   return (
     <header className="relative z-40 mb-6 flex items-center justify-between pt-5 sm:sticky sm:top-3 sm:mt-3 sm:mb-8 sm:rounded-2xl sm:py-1.5 sm:pr-1.5 sm:pl-6 sm:floating">
-      <span className="display text-xl leading-none">mewcro</span>
+      <span className="display flex items-center gap-2 text-xl leading-none">
+        <LogoMark className="size-6" />
+        mewcro
+      </span>
       <nav
         aria-label="Main"
         className="max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:rounded-2xl max-sm:p-1.5 max-sm:floating sm:w-104"

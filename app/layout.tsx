@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  applicationName: "mewcro",
   title: { default: "mewcro", template: "%s · mewcro" },
   description: "Personal macro tracker",
 };
