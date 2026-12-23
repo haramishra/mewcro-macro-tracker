@@ -3,13 +3,15 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { WEIGHT_TRACKING } from "./features";
 import type { Macros, Meal } from "./nutrition";
-import type { Profile, WeighIn } from "./schemas";
+import type { Food, Profile, WeighIn } from "./schemas";
 import { createClient } from "./supabase/server";
 
 const PROFILE_COLUMNS =
   "sex, birth_date, height_cm, activity_level, start_weight_kg, start_date, goal_weight_kg, maintenance_calories, deficit_calories, protein_g, carbs_g, fat_g, fiber_g";
 const MEAL_COLUMNS =
   "id, raw_text, title, meal_type, eaten_on, items, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, sodium_mg";
+const FOOD_COLUMNS =
+  "id, name, serving_name, serving_grams, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, sodium_mg";
 
 /** Redirects to /login when signed out. Null when onboarding isn't done. */
 export async function loadProfile(): Promise<Profile | null> {
@@ -80,6 +82,14 @@ export async function getWeighIns(): Promise<WeighIn[]> {
   const supabase = await createClient();
   return allRows<WeighIn>("weigh-ins", (start, end) =>
     supabase.from("weigh_ins").select("id, weighed_on, weight_kg").order("weighed_on").range(start, end)
+  );
+}
+
+/** Saved foods, by name. */
+export async function getFoods(): Promise<Food[]> {
+  const supabase = await createClient();
+  return allRows<Food>("saved foods", (start, end) =>
+    supabase.from("foods").select(FOOD_COLUMNS).order("name").order("id").range(start, end)
   );
 }
 

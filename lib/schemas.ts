@@ -23,6 +23,10 @@ export const itemSchema = z.object({
   assumption: z.string().nullable().describe("What was assumed, or null"),
 });
 
+const analyzedItemSchema = itemSchema.extend({
+  saved_food: amount.nullable().describe("The number of the saved food this is, or null when it isn't one"),
+});
+
 /** What Gemini must return. Also used to build its response schema. */
 export const analysisSchema = z.object({
   is_food: z.boolean(),
@@ -32,7 +36,7 @@ export const analysisSchema = z.object({
         title: z.string().describe("Short name, such as 'Dal, rice and curd'"),
         meal_type: z.enum(MEAL_TYPES),
         eaten_on: isoDate.describe("YYYY-MM-DD"),
-        items: z.array(itemSchema),
+        items: z.array(analyzedItemSchema),
       })
     )
     .describe("One entry per meal described, in the order eaten"),
@@ -92,6 +96,34 @@ export const weighInSchema = z.object({
   weight_kg: between(25, 400, "Enter a weight between 25 and 400 kg"),
 });
 
+const labelAmount = between(0, 10000, "Enter 0 or more");
+const optionalAmount = labelAmount.nullable();
+
+/** A food the person uses often. Numbers are per serving. Null means the label doesn't say. */
+export const foodSchema = z
+  .object({
+    id: z.uuid().optional(),
+    name: z.string().trim().min(1, "Enter a name").max(100, "Use 100 characters or fewer"),
+    serving_name: z.string().trim().min(1, "Enter a serving, such as scoop").max(40, "Use 40 characters or fewer"),
+    serving_grams: between(0.1, 5000, "Enter a weight between 0.1 and 5,000 g"),
+    calories: labelAmount,
+    protein_g: labelAmount,
+    carbs_g: labelAmount,
+    fat_g: labelAmount,
+    fiber_g: optionalAmount,
+    sugar_g: optionalAmount,
+    saturated_fat_g: optionalAmount,
+    sodium_mg: optionalAmount,
+  })
+  .refine((f) => (f.sugar_g ?? 0) <= f.carbs_g, { path: ["sugar_g"], error: "Sugar can't be more than carbs" })
+  .refine((f) => (f.saturated_fat_g ?? 0) <= f.fat_g, {
+    path: ["saturated_fat_g"],
+    error: "Saturated fat can't be more than fat",
+  });
+
+export type FoodInput = z.infer<typeof foodSchema>;
+export type Food = FoodInput & { id: string };
+export type AnalyzedItem = z.infer<typeof analyzedItemSchema>;
 export type Item = z.infer<typeof itemSchema>;
 export type MealType = (typeof MEAL_TYPES)[number];
 export type MealInput = z.infer<typeof mealInputSchema>;

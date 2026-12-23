@@ -1,7 +1,7 @@
 import { addDays, dateRange } from "./dates";
 import { calorieTarget } from "./plan";
 import { trendOn, usableDays } from "./progress";
-import { MEAL_TYPES, type Item, type MealType, type Profile, type WeighIn } from "./schemas";
+import { MEAL_TYPES, type AnalyzedItem, type Food, type Item, type MealType, type Profile, type WeighIn } from "./schemas";
 
 export const NUTRIENTS = [
   "calories",
@@ -40,6 +40,27 @@ export function scaleItem(item: Item, grams: number): Item {
   if (item.grams <= 0) return { ...item, grams };
   const ratio = grams / item.grams;
   return { ...item, grams, ...mapNutrients((key) => round1(item[key] * ratio)) };
+}
+
+/**
+ * Gemini says which saved food an item is and how much was eaten. The nutrition
+ * then comes from the label, not from Gemini, except where the label says nothing.
+ * `saved_food` counts from 1, in the order the foods were given to Gemini.
+ */
+export function applySavedFood({ saved_food, ...item }: AnalyzedItem, foods: Food[]): Item {
+  const food = saved_food === null ? undefined : foods[saved_food - 1];
+  if (!food) return item;
+  const servings = item.grams / food.serving_grams;
+  const fromLabel = mapNutrients((key) => {
+    const perServing = food[key];
+    return perServing === null ? item[key] : round1(perServing * servings);
+  });
+  return {
+    ...item,
+    ...fromLabel,
+    name: food.name,
+    assumption: [item.assumption, "Uses your saved food"].filter(Boolean).join(" · "),
+  };
 }
 
 export function macroCalories(t: Pick<Totals, "protein_g" | "carbs_g" | "fat_g">) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, Settings, TrendingDown, Utensils } from "lucide-react";
+import { ChartColumn, Milk, Settings, TrendingDown, Utensils } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogoMark } from "./logo";
@@ -8,6 +8,7 @@ import { Segments } from "./segments";
 
 const LINKS = [
   { href: "/", label: "Today", Icon: Utensils },
+  { href: "/foods", label: "Foods", Icon: Milk },
   { href: "/progress", label: "Progress", Icon: TrendingDown },
   { href: "/trends", label: "Trends", Icon: ChartColumn },
   { href: "/settings", label: "Settings", Icon: Settings },
@@ -24,7 +25,7 @@ export function SiteNav() {
       </span>
       <nav
         aria-label="Main"
-        className="max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:rounded-2xl max-sm:p-1.5 max-sm:floating sm:w-104"
+        className="max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:rounded-2xl max-sm:p-1.5 max-sm:floating sm:w-120"
       >
         <Segments active={LINKS.findIndex(({ href }) => href === pathname)} count={LINKS.length} highlight="bg-fill">
           {LINKS.map(({ href, label, Icon }) => (

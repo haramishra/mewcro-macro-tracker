@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
 import {
+  applySavedFood,
   averageByMealType,
   averageDays,
   caloriesLookOff,
@@ -11,7 +12,7 @@ import {
   weeklyReport,
   type Meal,
 } from "./nutrition";
-import type { Item, Profile } from "./schemas";
+import type { Food, Item, Profile } from "./schemas";
 
 const TODAY = "2026-03-15";
 
@@ -56,6 +57,31 @@ describe("item totals", () => {
 
   it("is zero for no items", () => {
     expect(sumTotals([]).calories).toBe(0);
+  });
+});
+
+describe("saved foods", () => {
+  const whey: Food = {
+    id: "x", name: "My whey", serving_name: "scoop", serving_grams: 32,
+    calories: 125, protein_g: 25, carbs_g: 3, fat_g: 1.5,
+    fiber_g: 0, sugar_g: null, saturated_fat_g: null, sodium_mg: 60,
+  };
+
+  it("takes the numbers from the label, scaled to the amount eaten", () => {
+    const eaten = applySavedFood({ ...item({ name: "Whey", grams: 48 }), saved_food: 1 }, [whey]);
+    expect(eaten).toMatchObject({ name: "My whey", grams: 48, calories: 187.5, protein_g: 37.5, fiber_g: 0, sodium_mg: 90 });
+    expect(eaten).not.toHaveProperty("saved_food");
+  });
+
+  it("keeps the estimate where the label says nothing", () => {
+    const eaten = applySavedFood({ ...item({ grams: 32, sugar_g: 2 }), saved_food: 1 }, [whey]);
+    expect(eaten.sugar_g).toBe(2);
+  });
+
+  it("leaves other items alone, including a number that isn't on the list", () => {
+    expect(applySavedFood({ ...item(), saved_food: null }, [whey])).toEqual(item());
+    expect(applySavedFood({ ...item(), saved_food: 7 }, [whey])).toEqual(item());
+    expect(applySavedFood({ ...item(), saved_food: 0 }, [whey])).toEqual(item());
   });
 });
 

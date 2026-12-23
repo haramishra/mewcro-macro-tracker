@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
+import { getFoods } from "@/lib/data";
 import { longDate, todayIso } from "@/lib/dates";
 import { estimateMeals } from "@/lib/gemini";
-import { sumTotals } from "@/lib/nutrition";
-import { energySchema, MAX_MEAL_TEXT, mealInputSchema, profileSchema, weighInSchema } from "@/lib/schemas";
-import type { MealInput, Profile, WeighInInput } from "@/lib/schemas";
+import { applySavedFood, sumTotals } from "@/lib/nutrition";
+import { energySchema, foodSchema, MAX_MEAL_TEXT, mealInputSchema, profileSchema, weighInSchema } from "@/lib/schemas";
+import type { FoodInput, MealInput, Profile, WeighInInput } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
 type Failure = { ok: false; error: string };
@@ -33,7 +34,8 @@ export async function analyzeMeal(text: string): Promise<AnalyzeResult> {
   if (!parsed.success) return fail(`Describe what you ate in 1 to ${MAX_MEAL_TEXT} characters.`);
 
   try {
-    const analysis = await estimateMeals(parsed.data);
+    const foods = await getFoods();
+    const analysis = await estimateMeals(parsed.data, foods);
     const meals = analysis.meals.filter((meal) => meal.items.length > 0);
     if (!analysis.is_food || meals.length === 0) {
       return fail("That doesn't look like food or drink. Describe what you ate and try again.");
@@ -45,7 +47,12 @@ export async function analyzeMeal(text: string): Promise<AnalyzeResult> {
     }
     return {
       ok: true,
-      drafts: meals.map((meal) => ({ ...meal, title: meal.title.trim() || "Meal", raw_text: parsed.data })),
+      drafts: meals.map((meal) => ({
+        ...meal,
+        items: meal.items.map((item) => applySavedFood(item, foods)),
+        title: meal.title.trim() || "Meal",
+        raw_text: parsed.data,
+      })),
     };
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Something went wrong. Try again.");
@@ -76,6 +83,34 @@ export async function deleteMeal(id: string): Promise<Result> {
   if (!session) return SIGNED_OUT;
   const { error } = await session.supabase.from("meals").delete().eq("id", id);
   if (error) return fail(`Couldn't delete the meal: ${error.message}`);
+  refreshEverything();
+  return { ok: true };
+}
+
+/** Creates a saved food, or updates it when it has an id. Meals already logged keep their numbers. */
+export async function saveFood(input: FoodInput): Promise<Result> {
+  const session = await signedIn();
+  if (!session) return SIGNED_OUT;
+  const parsed = foodSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+
+  const { id, ...food } = parsed.data;
+  const table = session.supabase.from("foods");
+  const { data, error } = id
+    ? await table.update(food).eq("id", id).select("id")
+    : await table.insert({ ...food, user_id: session.userId }).select("id");
+  if (error?.code === "23505") return fail(`You already have a food called "${food.name}".`);
+  if (error) return fail(`Couldn't save the food: ${error.message}`);
+  if (data.length === 0) return fail("That food no longer exists.");
+  refreshEverything();
+  return { ok: true };
+}
+
+export async function deleteFood(id: string): Promise<Result> {
+  const session = await signedIn();
+  if (!session) return SIGNED_OUT;
+  const { error } = await session.supabase.from("foods").delete().eq("id", id);
+  if (error) return fail(`Couldn't delete the food: ${error.message}`);
   refreshEverything();
   return { ok: true };
 }
