@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dateRange } from "./dates";
 import {
+  caloriesByDay,
   currentTrend,
+  estimatedChange,
   expectedLossKg,
   explainGap,
   goalProgress,
+  isFastLoss,
   maintenanceCheck,
   projectGoal,
+  recentPace,
+  roundChange,
   trendOn,
   usableDays,
+  weekSoFar,
+  weekSummary,
 } from "./progress";
 
 const TODAY = "2026-03-01";
@@ -123,5 +130,135 @@ describe("maintenance check", () => {
     expect(maintenanceCheck({ byDay: days(20, 1800), weighIns, maintenance: 2100, today: TODAY }).estimate).toBeNull();
     expect(maintenanceCheck({ byDay: days(28, 1800), weighIns: steady(20, 80, 0), maintenance: 2100, today: TODAY }).estimate).toBeNull();
     expect(maintenanceCheck({ byDay: days(21, 1800), weighIns: steady(21, 80, 0), maintenance: 2100, today: TODAY }).estimate).toBe(1800);
+  });
+});
+
+describe("estimated change", () => {
+  const maintenance = 2000;
+  /** The same calories on each of the `count` days before today. */
+  const logged = (count: number, calories: number) =>
+    eaten(dateRange(addDays(TODAY, -count), addDays(TODAY, -1)).map((d) => [d, calories]));
+  const change = (count: number, calories: number) =>
+    estimatedChange({ byDay: logged(count, calories), maintenance, from: addDays(TODAY, -count), today: TODAY });
+
+  it("adds up daily calories", () => {
+    expect(caloriesByDay([{ eaten_on: TODAY, calories: 300 }, { eaten_on: TODAY, calories: 500 }])).toEqual(
+      eaten([[TODAY, 800]])
+    );
+  });
+
+  it.each([
+    [-500, 7, -0.451],
+    [-500, 28, -1.75],
+    [-500, 84, -4.856],
+    [300, 28, 1.05],
+    [300, 84, 2.913],
+  ])("a balance of %i for %i days is %f kg", (balance, days, kg) => {
+    expect(change(days, maintenance + balance).kg).toBeCloseTo(kg, 3);
+  });
+
+  it("starts at 0 and ends today on the latest value", () => {
+    const { series, kg } = change(7, 1500);
+    expect(series).toHaveLength(8);
+    expect(series[0]).toEqual({ date: addDays(TODAY, -7), kg: 0 });
+    expect(series.at(-1)).toEqual({ date: TODAY, kg });
+  });
+
+  it("stays put on a day that doesn't count", () => {
+    const byDay = logged(3, 1500);
+    byDay.delete(addDays(TODAY, -2));
+    const { series, kg } = estimatedChange({ byDay, maintenance, from: addDays(TODAY, -3), today: TODAY });
+    expect(series[1].kg).toBeCloseTo(-500 / 7700, 6);
+    expect(series[2].kg).toBe(series[1].kg);
+    expect(kg).toBeLessThan(series[2].kg);
+  });
+
+  it("is 0 at maintenance and without usable days", () => {
+    expect(change(28, maintenance).kg).toBeCloseTo(0, 10);
+    expect(change(28, 900).kg).toBe(0);
+    expect(change(0, 1500)).toEqual({ series: [{ date: TODAY, kg: 0 }], kg: 0 });
+  });
+
+  const pace = (count: number, calories: number, kg = 0) =>
+    recentPace({
+      days: usableDays({ byDay: logged(count, calories), maintenance, from: addDays(TODAY, -count), today: TODAY }).days,
+      kg,
+      today: TODAY,
+    });
+
+  it("needs 7 usable days in the last 28 for a pace", () => {
+    expect(pace(6, 1500)).toEqual({ counted: 6, pace: null });
+    expect(pace(7, 1500).pace).not.toBeNull();
+    const old = usableDays({ byDay: logged(60, 1500), maintenance, from: addDays(TODAY, -60), today: addDays(TODAY, -22) });
+    expect(recentPace({ days: old.days, kg: -2, today: TODAY })).toEqual({ counted: 6, pace: null });
+  });
+
+  it("projects the average of the last 28 days", () => {
+    const { counted, pace: result } = pace(40, 1500);
+    expect(counted).toBe(28);
+    expect(result!.calories).toBe(1500);
+    expect(result!.in4Weeks).toBeCloseTo(-1.75, 3);
+    expect(result!.in12Weeks).toBeCloseTo(-4.856, 3);
+  });
+
+  it("projects on from the change so far", () => {
+    const kg = change(28, 1500).kg;
+    expect(kg + pace(28, 1500, kg).pace!.in4Weeks).toBeCloseTo(change(56, 1500).kg, 6);
+    // Back at maintenance, weight drifts towards the start.
+    expect(pace(28, maintenance, kg).pace!.in4Weeks).toBeGreaterThan(0);
+  });
+
+  it("flags a loss above 1 kg or 1% a week, never a gain", () => {
+    expect(isFastLoss(-1, 120)).toBe(false);
+    expect(isFastLoss(-1.01, 120)).toBe(true);
+    expect(isFastLoss(-0.7, 60)).toBe(true);
+    expect(isFastLoss(-0.7, 80)).toBe(false);
+    expect(isFastLoss(2, 80)).toBe(false);
+  });
+
+  it("rounds, and calls a small change 0", () => {
+    expect(roundChange(-1.74, 0.1)).toBe(-1.7);
+    expect(roundChange(4.8, 0.5)).toBe(5);
+    expect(roundChange(0.19, 0.1)).toBe(0);
+    expect(roundChange(0.2, 0.1)).toBe(0.2);
+  });
+});
+
+describe("week so far", () => {
+  const week = (today: string, entries: [string, number][]) =>
+    weekSoFar({ byDay: eaten(entries), maintenance: 2400, target: 1900, today });
+
+  it("has no days on Monday", () => {
+    expect(week("2026-12-21", [["2026-12-20", 1500], ["2026-12-21", 1500]])).toEqual({ balance: 0, counted: 0, elapsed: 0 });
+  });
+
+  it("runs from Monday to Saturday on Sunday", () => {
+    const entries = dateRange("2026-12-20", "2026-12-27").map((d): [string, number] => [d, 2000]);
+    expect(week("2026-12-27", entries)).toEqual({ balance: 600, counted: 6, elapsed: 6 });
+  });
+
+  it("crosses a year boundary", () => {
+    // Friday. The week began on Monday 28 December.
+    expect(
+      week("2027-01-01", [["2026-12-27", 3000], ["2026-12-28", 1800], ["2026-12-31", 1800]])
+    ).toEqual({ balance: -200, counted: 2, elapsed: 4 });
+  });
+
+  it("leaves out missing and half logged days", () => {
+    expect(week("2026-12-25", [["2026-12-21", 1580], ["2026-12-22", 1199], ["2026-12-24", 1940]])).toEqual({
+      balance: -280,
+      counted: 2,
+      elapsed: 4,
+    });
+    expect(week("2026-12-25", [])).toEqual({ balance: 0, counted: 0, elapsed: 4 });
+  });
+
+  it("says over, under or on target", () => {
+    expect(weekSummary(1320, 3)).toBe("1,320 kcal over target so far this week");
+    expect(weekSummary(-320, 3)).toBe("320 kcal under target so far this week");
+    expect(weekSummary(51, 3)).toMatch(/51 kcal over/);
+    expect(weekSummary(50, 3)).toBe("On target so far this week");
+    expect(weekSummary(-50, 3)).toBe("On target so far this week");
+    expect(weekSummary(0, 0)).toBe("No full days logged so far this week");
   });
 });

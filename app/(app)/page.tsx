@@ -8,6 +8,7 @@ import { LogWeight } from "@/components/log-weight";
 import { MacroHistory } from "@/components/macro-history";
 import { MealList } from "@/components/meal-list";
 import { Bar, NutritionLabel } from "@/components/nutrition-label";
+import { WeekSoFar } from "@/components/week-so-far";
 import { getMacrosSince, getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
 import { WEIGHT_TRACKING } from "@/lib/features";
@@ -77,6 +78,9 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         )}
 
         <div className="min-w-0 space-y-5 lg:col-start-2">
+          <Suspense fallback={<Loading />}>
+            <WeekSoFar profile={profile} today={today} />
+          </Suspense>
           <MealList meals={meals} today={today} />
           <Suspense fallback={<Loading />}>
             <MacroChart today={today} />

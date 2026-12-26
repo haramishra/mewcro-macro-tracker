@@ -1,4 +1,5 @@
 import { addDays, dateRange, daysBetween } from "./dates";
+import { num } from "./format";
 import { dateAtRate, KCAL_PER_KG } from "./plan";
 import type { WeighIn } from "./schemas";
 
@@ -36,6 +37,97 @@ export function usableDays(input: { byDay: Calories; maintenance: number; from: 
 }
 
 export const expectedLossKg = (totalDeficit: number) => totalDeficit / KCAL_PER_KG;
+
+/** Daily calories from single meals. */
+export function caloriesByDay(meals: { eaten_on: string; calories: number }[]): Calories {
+  const byDay: Calories = new Map();
+  for (const { eaten_on, calories } of meals) {
+    byDay.set(eaten_on, { calories: (byDay.get(eaten_on)?.calories ?? 0) + calories });
+  }
+  return byDay;
+}
+
+/**
+ * How far maintenance moves, in kcal a day, for each kg of weight change. From
+ * the "10 kcal per day per pound" in Hall 2011, https://pmc.ncbi.nlm.nih.gov/articles/PMC3880593.
+ * That rule describes where weight settles after years, so using it day by day
+ * together with KCAL_PER_KG is a simplification.
+ */
+const MAINTENANCE_KCAL_PER_KG = 22;
+
+/** One day's change in kg, `kg` away from the starting weight. Negative is a loss. */
+const dailyChange = (kg: number, balance: number) => (balance - MAINTENANCE_KCAL_PER_KG * kg) / KCAL_PER_KG;
+
+/**
+ * Estimated change in kg since `from`, worked out from the food log. Each date
+ * holds the days finished before it, so the first is 0 and today is the latest.
+ * Days that don't count leave it where it was.
+ */
+export function estimatedChange(input: { byDay: Calories; maintenance: number; from: string; today: string }) {
+  const deficits = new Map(usableDays(input).days.map((d) => [d.date, d.deficit]));
+  let kg = 0;
+  const series = dateRange(input.from, input.today).map((date) => {
+    const point = { date, kg };
+    const deficit = deficits.get(date);
+    if (deficit !== undefined) kg += dailyChange(kg, -deficit);
+    return point;
+  });
+  return { series, kg };
+}
+
+export const ESTIMATE_DAYS = 7;
+
+/**
+ * Change from today in 4 and 12 weeks, eating the average of the usable days in
+ * the last 28. Null with too few of them.
+ */
+export function recentPace(input: { days: ReturnType<typeof usableDays>["days"]; kg: number; today: string }) {
+  const recent = input.days.filter((d) => d.date >= addDays(input.today, -28));
+  const counted = recent.length;
+  if (counted < ESTIMATE_DAYS) return { counted, pace: null };
+  const balance = -recent.reduce((sum, d) => sum + d.deficit, 0) / counted;
+  const changeIn = (days: number) => {
+    let kg = input.kg;
+    for (let i = 0; i < days; i++) kg += dailyChange(kg, balance);
+    return kg - input.kg;
+  };
+  return {
+    counted,
+    pace: {
+      calories: recent.reduce((sum, d) => sum + d.calories, 0) / counted,
+      weeklyKg: 7 * dailyChange(input.kg, balance),
+      in4Weeks: changeIn(28),
+      in12Weeks: changeIn(84),
+    },
+  };
+}
+
+/** A loss above 1 kg or 1% of the starting weight a week. */
+export const isFastLoss = (weeklyKg: number, startKg: number) => -weeklyKg > Math.min(1, 0.01 * startKg);
+
+/** To the nearest `step` kg. 0 when the change is too small to mean anything. */
+export function roundChange(kg: number, step: 0.1 | 0.5): number {
+  return Math.abs(kg) < 0.2 ? 0 : Math.round(kg / step) / (1 / step);
+}
+
+/** Monday of the week `date` is in. 5 January 1970 was a Monday. */
+export const mondayOf = (date: string) => addDays(date, -(daysBetween("1970-01-05", date) % 7));
+
+/** Calories over (positive) or under the target, from Monday to yesterday. */
+export function weekSoFar(input: { byDay: Calories; maintenance: number; target: number; today: string }) {
+  const { days, totalDays } = usableDays({ ...input, from: mondayOf(input.today) });
+  return {
+    balance: days.reduce((sum, d) => sum + d.calories - input.target, 0),
+    counted: days.length,
+    elapsed: totalDays,
+  };
+}
+
+export function weekSummary(balance: number, counted: number): string {
+  if (counted === 0) return "No full days logged so far this week";
+  if (Math.abs(balance) <= 50) return "On target so far this week";
+  return `${num(Math.abs(balance))} kcal ${balance > 0 ? "over" : "under"} target so far this week`;
+}
 
 /** 0 to 100. */
 export function goalProgress(startKg: number, goalKg: number, trendKg: number): number {

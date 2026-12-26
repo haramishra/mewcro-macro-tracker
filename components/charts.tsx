@@ -14,7 +14,7 @@ import {
   type BarShapeProps,
 } from "recharts";
 import { formatDate, shortDate } from "@/lib/dates";
-import { num } from "@/lib/format";
+import { num, signed } from "@/lib/format";
 import { macroCalories, wellOver, type Totals } from "@/lib/nutrition";
 
 const INK = "var(--foreground)";
@@ -43,8 +43,8 @@ const yAxis = {
   tickFormatter: (value: number) => num(value),
 };
 /** Round axis steps (1, 2 or 5 times a power of ten) covering min to max. */
-function scale(min: number, max: number) {
-  const rough = Math.max(1, (max - min) / 4);
+function scale(min: number, max: number, minStep = 1) {
+  const rough = Math.max(minStep, (max - min) / 4);
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].map((n) => n * power).find((s) => s >= rough)!;
   const from = Math.floor(min / step);
@@ -231,6 +231,35 @@ export function DeficitBars({ data, planned }: { data: DeficitDay[]; planned: nu
       <ReferenceLine y={0} stroke={SOFT} zIndex={500} />
       {levelLine(planned)}
     </BarChart>
+  );
+}
+
+export type ChangeDay = { date: string; kg: number };
+
+export function ChangeChart({ data }: { data: ChangeDay[] }) {
+  const values = data.map((day) => day.kg);
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
+  const room = min === max ? 0.1 : 0;
+  return (
+    <ComposedChart data={data} {...chart(220)}>
+      {grid}
+      <XAxis {...xAxis(data.length)} axisLine={false} />
+      <YAxis {...yAxis} {...scale(min - room, max + room, 0.1)} tickFormatter={(value: number) => signed(value, 1)} />
+      {tooltip<ChangeDay>((day) => [`Estimated ${signed(day.kg, 1)} kg`])}
+      <ReferenceLine y={0} stroke={SOFT} />
+      <Line
+        dataKey="kg"
+        type="linear"
+        stroke={INK}
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        dot={false}
+        activeDot={false}
+        isAnimationActive={false}
+      />
+    </ComposedChart>
   );
 }
 
