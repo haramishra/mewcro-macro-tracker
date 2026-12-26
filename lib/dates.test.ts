@@ -1,9 +1,16 @@
 import { expect, it } from "vitest";
-import { addDays, ageOn, dateRange, daysBetween, isIsoDate, todayIso } from "./dates";
+import { addDays, ageOn, dateRange, daysBetween, isIsoDate, mealTypeAt, todayIso } from "./dates";
 
 it("uses the local date in India, not UTC", () => {
   expect(todayIso(new Date("2026-03-01T18:29:59Z"))).toBe("2026-03-01");
   expect(todayIso(new Date("2026-03-01T18:30:00Z"))).toBe("2026-03-02");
+});
+
+it("guesses the meal from the time in India", () => {
+  const at = (time: string) => mealTypeAt(new Date(`2026-03-01T${time}+05:30`));
+  expect(["00:00", "04:59", "05:00", "10:59"].map(at)).toEqual(["snack", "snack", "breakfast", "breakfast"]);
+  expect(["11:00", "15:59", "16:00", "18:59"].map(at)).toEqual(["lunch", "lunch", "snack", "snack"]);
+  expect(["19:00", "22:59", "23:00", "23:59"].map(at)).toEqual(["dinner", "dinner", "snack", "snack"]);
 });
 
 it("rejects impossible dates", () => {

@@ -1,3 +1,5 @@
+import type { MealType } from "./schemas";
+
 // Every date in the app is a plain "YYYY-MM-DD" string in this timezone.
 export const APP_TIMEZONE = "Asia/Kolkata";
 
@@ -11,6 +13,23 @@ export function todayIso(now = new Date()): string {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+}
+
+/** The meal someone is most likely logging at this time of day. Each entry starts at its hour. */
+const MEAL_HOURS: [number, MealType][] = [
+  [0, "snack"],
+  [5, "breakfast"],
+  [11, "lunch"],
+  [16, "snack"],
+  [19, "dinner"],
+  [23, "snack"],
+];
+
+export function mealTypeAt(now = new Date()): MealType {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: APP_TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(now)
+  );
+  return MEAL_HOURS.findLast(([start]) => hour >= start)![1];
 }
 
 export function isIsoDate(value: unknown): value is string {

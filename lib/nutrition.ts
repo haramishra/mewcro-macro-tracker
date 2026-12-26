@@ -1,7 +1,16 @@
 import { addDays, dateRange } from "./dates";
 import { calorieTarget } from "./plan";
 import { trendOn, usableDays } from "./progress";
-import { MEAL_TYPES, type AnalyzedItem, type Food, type Item, type MealType, type Profile, type WeighIn } from "./schemas";
+import {
+  MEAL_TYPES,
+  type AnalyzedItem,
+  type Food,
+  type Item,
+  type MealInput,
+  type MealType,
+  type Profile,
+  type WeighIn,
+} from "./schemas";
 
 export const NUTRIENTS = [
   "calories",
@@ -25,6 +34,8 @@ export type Meal = DayMeal & {
   meal_type: MealType;
   items: Item[];
 };
+/** What it takes to log a meal again, and to list it. */
+export type RecentMeal = Pick<Meal, "raw_text" | "title" | "meal_type" | "items" | "calories">;
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const mapNutrients = (fn: (key: Nutrient) => number) =>
@@ -61,6 +72,50 @@ export function applySavedFood({ saved_food, ...item }: AnalyzedItem, foods: Foo
     name: food.name,
     assumption: [item.assumption, "Uses your saved food"].filter(Boolean).join(" · "),
   };
+}
+
+const OPTIONAL_ON_LABEL = [
+  ["fiber_g", "fiber"],
+  ["sugar_g", "sugar"],
+  ["saturated_fat_g", "saturated fat"],
+  ["sodium_mg", "sodium"],
+] as const;
+const orList = new Intl.ListFormat("en-GB", { type: "disjunction" });
+
+/** One serving of a saved food as a new meal. What the label leaves out counts as 0, and the item says so. */
+export function foodToMeal(food: Food, meal_type: MealType, eaten_on: string): MealInput {
+  const missing = OPTIONAL_ON_LABEL.filter(([key]) => food[key] === null).map(([, name]) => name);
+  return {
+    title: food.name,
+    raw_text: food.name,
+    meal_type,
+    eaten_on,
+    items: [
+      {
+        name: food.name,
+        quantity: `1 ${food.serving_name}`,
+        grams: food.serving_grams,
+        ...mapNutrients((key) => food[key] ?? 0),
+        assumption: missing.length ? `The label doesn't give ${orList.format(missing)}` : null,
+      },
+    ],
+  };
+}
+
+/** A new meal with the same food. Leaves out the id, because saving with one overwrites the original. */
+export function mealAgain({ raw_text, title, meal_type, items }: RecentMeal, eaten_on: string): MealInput {
+  return { raw_text, title, meal_type, items, eaten_on };
+}
+
+/** The latest different meals, newest first. Needs meals oldest first, as getMeals returns them. */
+export function recentMeals(meals: Meal[], limit = 6): RecentMeal[] {
+  const recent = new Map<string, RecentMeal>();
+  for (const { raw_text, title, meal_type, items, calories } of meals.toReversed()) {
+    if (recent.size === limit) break;
+    const key = JSON.stringify([title, ...items.map((item) => item.name)].map((name) => name.trim().toLowerCase()));
+    if (!recent.has(key)) recent.set(key, { raw_text, title, meal_type, items, calories });
+  }
+  return [...recent.values()];
 }
 
 export function macroCalories(t: Pick<Totals, "protein_g" | "carbs_g" | "fat_g">) {

@@ -4,10 +4,11 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { deleteMeal, saveMeal } from "@/app/actions";
 import { num } from "@/lib/format";
-import { caloriesLookOff, type Meal } from "@/lib/nutrition";
+import { caloriesLookOff, mealAgain, type Meal } from "@/lib/nutrition";
 import { MEAL_TYPES } from "@/lib/schemas";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
+import { SavedElsewhere } from "./saved-elsewhere";
 import { Button } from "./ui/button";
 
 export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
@@ -43,9 +44,10 @@ export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
 }
 
 function MealRow({ meal, today }: { meal: Meal; today: string }) {
-  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "again" | "delete">("view");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [savedOn, setSavedOn] = useState<string | null>(null);
 
   async function remove() {
     setBusy(true);
@@ -59,17 +61,21 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
     setBusy(false);
   }
 
-  if (mode === "edit") {
+  if (mode === "edit" || mode === "again") {
+    const again = mode === "again";
     return (
       <li className="border-t py-4">
         <MealEditor
-          meal={meal}
+          meal={again ? mealAgain(meal, today) : meal}
           today={today}
-          heading="Edit meal"
+          heading={again ? "Log again" : "Edit meal"}
           discardLabel="Cancel"
           onSave={async (edited) => {
             const result = await saveMeal(edited);
-            if (result.ok) setMode("view");
+            if (result.ok) {
+              setMode("view");
+              if (again) setSavedOn(edited.eaten_on);
+            }
             return result;
           }}
           onDiscard={() => setMode("view")}
@@ -136,7 +142,17 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
               </Button>
             </div>
           ) : (
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSavedOn(null);
+                  setMode("again");
+                }}
+              >
+                Log again
+              </Button>
               <Button size="sm" variant="outline" onClick={() => setMode("edit")}>
                 Edit
               </Button>
@@ -148,6 +164,11 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
           <Problem>{problem}</Problem>
         </div>
       </details>
+      {savedOn && savedOn !== meal.eaten_on && (
+        <p role="status" className="pb-3 pl-4 text-sm text-soft">
+          <SavedElsewhere date={savedOn} today={today} />
+        </p>
+      )}
     </li>
   );
 }

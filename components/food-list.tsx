@@ -1,10 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { deleteFood, saveFood } from "@/app/actions";
+import { deleteFood, saveFood, saveMeal } from "@/app/actions";
+import { mealTypeAt } from "@/lib/dates";
 import { num } from "@/lib/format";
-import { foodSchema, type Food, type FoodInput } from "@/lib/schemas";
+import { foodToMeal } from "@/lib/nutrition";
+import { foodSchema, type Food, type FoodInput, type MealInput } from "@/lib/schemas";
 import { Field, Problem } from "./field";
+import { MealEditor } from "./meal-editor";
+import { SavedElsewhere } from "./saved-elsewhere";
 import { Button } from "./ui/button";
 
 type Key = Exclude<keyof FoodInput, "id">;
@@ -56,7 +61,7 @@ const toInput = (draft: Draft, id?: string): FoodInput => ({
   sodium_mg: optional(draft.sodium_mg),
 });
 
-export function FoodList({ foods }: { foods: Food[] }) {
+export function FoodList({ foods, today }: { foods: Food[]; today: string }) {
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-5">
@@ -71,7 +76,7 @@ export function FoodList({ foods }: { foods: Food[] }) {
       {foods.length > 0 ? (
         <ul className="surface py-2 sm:py-3">
           {foods.map((food) => (
-            <FoodRow key={food.id} food={food} />
+            <FoodRow key={food.id} food={food} today={today} />
           ))}
         </ul>
       ) : (
@@ -81,8 +86,10 @@ export function FoodList({ foods }: { foods: Food[] }) {
   );
 }
 
-function FoodRow({ food }: { food: Food }) {
+function FoodRow({ food, today }: { food: Food; today: string }) {
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [logging, setLogging] = useState<MealInput | null>(null);
+  const [savedOn, setSavedOn] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -102,6 +109,28 @@ function FoodRow({ food }: { food: Food }) {
     return (
       <li className="not-first:border-t py-4">
         <FoodForm food={food} onDone={() => setMode("view")} />
+      </li>
+    );
+  }
+
+  if (logging) {
+    return (
+      <li className="not-first:border-t py-4">
+        <MealEditor
+          meal={logging}
+          today={today}
+          heading="Log this food"
+          discardLabel="Cancel"
+          onSave={async (meal) => {
+            const result = await saveMeal(meal);
+            if (result.ok) {
+              setLogging(null);
+              setSavedOn(meal.eaten_on);
+            }
+            return result;
+          }}
+          onDiscard={() => setLogging(null)}
+        />
       </li>
     );
   }
@@ -129,6 +158,17 @@ function FoodRow({ food }: { food: Food }) {
           </>
         ) : (
           <>
+            <Button
+              variant="link"
+              size="text"
+              aria-label={`Log ${food.name}`}
+              onClick={() => {
+                setSavedOn(null);
+                setLogging(foodToMeal(food, mealTypeAt(), today));
+              }}
+            >
+              Log
+            </Button>
             <Button variant="link" size="text" aria-label={`Edit ${food.name}`} onClick={() => setMode("edit")}>
               Edit
             </Button>
@@ -138,6 +178,20 @@ function FoodRow({ food }: { food: Food }) {
           </>
         )}
       </div>
+      {savedOn && (
+        <p role="status" className="text-sm text-soft">
+          {savedOn === today ? (
+            <>
+              Saved to{" "}
+              <Link className="underline" href="/">
+                Today
+              </Link>
+            </>
+          ) : (
+            <SavedElsewhere date={savedOn} today={today} />
+          )}
+        </p>
+      )}
       <Problem>{problem}</Problem>
     </li>
   );
@@ -200,7 +254,9 @@ function FoodForm({ food, onDone }: { food?: Food; onDone: () => void }) {
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-3 text-sm text-soft">Optional. Anything left empty is estimated.</legend>
+        <legend className="mb-3 text-sm text-soft">
+          Optional. Anything left empty is estimated when you describe a meal, and counts as 0 when you log the food here.
+        </legend>
         <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-4">
           {OPTIONAL.map(({ key, label, unit }) => (
             <Field key={key} label={label} unit={unit} {...number} {...field(key)} />

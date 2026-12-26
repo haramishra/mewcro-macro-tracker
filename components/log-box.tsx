@@ -1,20 +1,30 @@
 "use client";
 
-import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { Suspense, use, useId, useState, type FormEvent } from "react";
 import { analyzeMeal, saveMeal } from "@/app/actions";
-import { addDays, shortDate, todayIso } from "@/lib/dates";
+import { addDays, todayIso } from "@/lib/dates";
+import { num } from "@/lib/format";
+import { mealAgain, type RecentMeal } from "@/lib/nutrition";
 import { MAX_MEAL_TEXT, type MealInput } from "@/lib/schemas";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
+import { SavedElsewhere } from "./saved-elsewhere";
 import { Segments } from "./segments";
 import { Button } from "./ui/button";
 
 const DAYS = ["Today", "Yesterday"] as const;
 
-type Draft = { id: number; meal: MealInput };
+type Draft = { id: number; meal: MealInput; again?: boolean };
 
-export function LogBox({ viewedDate, today }: { viewedDate: string; today: string }) {
+export function LogBox({
+  viewedDate,
+  today,
+  recent,
+}: {
+  viewedDate: string;
+  today: string;
+  recent: Promise<RecentMeal[]>;
+}) {
   const [text, setText] = useState("");
   const [day, setDay] = useState<(typeof DAYS)[number]>("Today");
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -45,14 +55,21 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
     setBusy(false);
   }
 
+  function logAgain(meal: RecentMeal) {
+    setProblem("");
+    setSavedOn(null);
+    setDrafts([{ id: 0, meal: mealAgain(meal, day === "Yesterday" ? addDays(today, -1) : today), again: true }]);
+  }
+
   const removeDraft = (id: number) => setDrafts((current) => current.filter((draft) => draft.id !== id));
 
-  async function save(id: number, meal: MealInput) {
+  async function save({ id, again }: Draft, meal: MealInput) {
     const result = await saveMeal(meal);
     if (result.ok) {
       removeDraft(id);
       // The text is locked until every draft is dealt with, so this can't lose a meal still in review.
-      setText("");
+      // A recent meal didn't come from the text, so anything typed stays.
+      if (!again) setText("");
       setSavedOn(meal.eaten_on);
     }
     return result;
@@ -113,12 +130,7 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
               {busy ? (
                 "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."
               ) : savedOn && savedOn !== viewedDate ? (
-                <>
-                  Saved to {shortDate(savedOn)}.{" "}
-                  <Link className="underline" href={savedOn === today ? "/" : `/?date=${savedOn}`}>
-                    See that day
-                  </Link>
-                </>
+                <SavedElsewhere date={savedOn} today={today} />
               ) : savedOn ? (
                 "Saved"
               ) : (
@@ -134,20 +146,52 @@ export function LogBox({ viewedDate, today }: { viewedDate: string; today: strin
           <Problem>{problem}</Problem>
         </div>
       </form>
-      {drafts.map(({ id, meal }) => (
+      {!busy && !reviewing && (
+        <Suspense fallback={null}>
+          <RecentMeals recent={recent} onPick={logAgain} />
+        </Suspense>
+      )}
+      {drafts.map((draft) => (
         <MealEditor
-          key={id}
+          key={draft.id}
           className="surface motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-97 motion-safe:slide-in-from-top-3 origin-top duration-350 ease-fluid"
-          meal={meal}
+          meal={draft.meal}
           today={today}
           heading={
-            reviewCount > 1 ? `Meal ${id + 1} of ${reviewCount}. Review and save each one.` : "Review before saving"
+            draft.again
+              ? "Log again"
+              : reviewCount > 1
+                ? `Meal ${draft.id + 1} of ${reviewCount}. Review and save each one.`
+                : "Review before saving"
           }
-          discardLabel="Discard"
-          onSave={(edited) => save(id, edited)}
-          onDiscard={() => removeDraft(id)}
+          discardLabel={draft.again ? "Cancel" : "Discard"}
+          onSave={(edited) => save(draft, edited)}
+          onDiscard={() => removeDraft(draft.id)}
         />
       ))}
     </div>
+  );
+}
+
+function RecentMeals({ recent, onPick }: { recent: Promise<RecentMeal[]>; onPick: (meal: RecentMeal) => void }) {
+  const id = useId();
+  const meals = use(recent);
+  if (meals.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="surface">
+      <h2 id={id} className="title mb-3">
+        Log a recent meal
+      </h2>
+      <ul className="flex flex-wrap gap-2">
+        {meals.map((meal, i) => (
+          <li key={i} className="max-w-full">
+            <Button size="sm" variant="outline" className="max-w-full gap-2" onClick={() => onPick(meal)}>
+              <span className="truncate">{meal.title}</span>
+              <span className="font-normal text-soft">{num(meal.calories)} kcal</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

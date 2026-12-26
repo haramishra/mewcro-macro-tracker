@@ -12,7 +12,7 @@ import { getMacrosSince, getMeals, getWeighIns, requireProfile } from "@/lib/dat
 import { addDays, dateRange, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
 import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
-import { sumTotals, type Macros } from "@/lib/nutrition";
+import { recentMeals, sumTotals, type Macros } from "@/lib/nutrition";
 import { currentTrend, goalProgress } from "@/lib/progress";
 
 export const metadata: Metadata = { title: "Today" };
@@ -39,7 +39,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       <DateNav date={date} today={today} />
       <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6">
         <div className="lg:col-start-2">
-          <LogBox viewedDate={date} today={today} />
+          <LogBox viewedDate={date} today={today} recent={loadRecentMeals(today)} />
         </div>
 
         <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
@@ -85,6 +85,11 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       </div>
     </>
   );
+}
+
+/** Passed on as a promise, so the rest of the page doesn't wait for a month of meals. */
+async function loadRecentMeals(today: string) {
+  return recentMeals(await getMeals(addDays(today, -29), today));
 }
 
 /** Always ends today, whichever day is open above. */
