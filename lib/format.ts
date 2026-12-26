@@ -15,3 +15,9 @@ export function signed(value: number, digits = 0): string {
 }
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** "66 g left" or "12 g over". */
+export function leftOrOver(value: number, target: number, unit = ""): string {
+  const left = Math.round(target) - Math.round(value);
+  return left >= 0 ? `${num(left)}${unit} left` : `${num(-left)}${unit} over`;
+}

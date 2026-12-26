@@ -2,10 +2,11 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { longDate, formatDate } from "@/lib/dates";
-import { num, plural } from "@/lib/format";
+import { leftOrOver, num, plural } from "@/lib/format";
 import { macroCalories, NUTRIENTS, type Totals } from "@/lib/nutrition";
 import { calorieTarget } from "@/lib/plan";
 import type { Profile } from "@/lib/schemas";
+import { SaveDayImage } from "./save-day-image";
 
 export function Bar({ value, target, className = "bg-primary" }: { value: number; target: number; className?: string }) {
   const width = target > 0 ? Math.min(100, (value / target) * 100) : 0;
@@ -14,11 +15,6 @@ export function Bar({ value, target, className = "bg-primary" }: { value: number
       <div className={`h-full rounded-full ${className}`} style={{ width: `${width}%` }} />
     </div>
   );
-}
-
-export function leftOrOver(value: number, target: number, unit = ""): string {
-  const left = Math.round(target) - Math.round(value);
-  return left >= 0 ? `${num(left)}${unit} left` : `${num(-left)}${unit} over`;
 }
 
 /** One line of a list: name and amount on the left, detail on the right. */
@@ -181,6 +177,11 @@ export function NutritionLabel({
       <div className="border-t pt-4">
         <MacroShare totals={shown} />
       </div>
+      {mealCount > 0 && (
+        <SaveDayImage
+          day={{ date, isToday, totals, target, maintenance: profile.maintenance_calories, goals: profile }}
+        />
+      )}
     </section>
   );
 }
