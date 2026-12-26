@@ -29,7 +29,7 @@ export function MacroHistory({ data }: { data: ChartDay[] }) {
                 type="button"
                 aria-pressed={days === range}
                 onClick={() => setRange(days)}
-                className="relative rounded-control py-1.5 text-center text-sm font-medium transition-[scale,opacity] duration-150 active:scale-95 active:opacity-70 aria-pressed:font-semibold motion-reduce:active:scale-100"
+                className="segment py-1.5 text-sm"
               >
                 {days} days
               </button>

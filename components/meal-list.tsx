@@ -29,7 +29,8 @@ export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
           <section key={type}>
             <h2 className="flex items-baseline title justify-between pb-2">
               <span className="capitalize">{type}</span>
-              <span className="text-soft">{num(calories)} kcal</span>
+              {/* With one meal the total would only repeat the row below. */}
+              {group.length > 1 && <span className="text-soft">{num(calories)} kcal</span>}
             </h2>
             <ul>
               {group.map((meal) => (
@@ -87,7 +88,7 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
   return (
     <li className="border-t">
       <details className="group">
-        <summary className="flex list-none items-baseline justify-between gap-4 rounded-xl py-3 transition-opacity duration-100 active:opacity-60 [&::-webkit-details-marker]:hidden">
+        <summary className="-mx-2 flex list-none items-baseline justify-between gap-4 rounded-control px-2 py-3 transition-[background-color,opacity] duration-150 hover:bg-fill active:opacity-60 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0">
             <span className="flex font-medium">
               <ChevronRight
@@ -100,7 +101,7 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
               Protein {num(meal.protein_g)} g, carbs {num(meal.carbs_g)} g, fat {num(meal.fat_g)} g
             </span>
           </span>
-          <span className="shrink-0 text-lg font-semibold">{num(meal.calories)}</span>
+          <span className="shrink-0 font-semibold">{num(meal.calories)} kcal</span>
         </summary>
 
         <div className="space-y-4 pb-4 pl-4">

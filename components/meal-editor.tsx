@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import type { Result } from "@/app/actions";
 import { num } from "@/lib/format";
@@ -77,20 +78,26 @@ export function MealEditor({
         {meal.title}
       </h3>
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-3">
         <label className="text-sm font-medium">
           Meal
-          <select
-            className="field mt-1.5 font-normal"
-            value={mealType}
-            onChange={(event) => setMealType(event.target.value as MealType)}
-          >
-            {MEAL_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type[0].toUpperCase() + type.slice(1)}
-              </option>
-            ))}
-          </select>
+          <span className="relative mt-1.5 block">
+            <select
+              className="field appearance-none pr-9 font-normal"
+              value={mealType}
+              onChange={(event) => setMealType(event.target.value as MealType)}
+            >
+              {MEAL_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type[0].toUpperCase() + type.slice(1)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-soft"
+            />
+          </span>
         </label>
         <label className="text-sm font-medium">
           Date
@@ -104,7 +111,8 @@ export function MealEditor({
         </label>
       </div>
 
-      <ul className="mt-5 border-t">
+      {/* A container, so the columns follow the width of the card and not the window. */}
+      <ul className="@container mt-5 border-t">
         {rows.map(({ id: rowId, item }) => (
           <li key={rowId} className="border-b py-4">
             <div className="flex items-start justify-between gap-3">
@@ -135,21 +143,21 @@ export function MealEditor({
                 Remove
               </Button>
             </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9">
-              <label className="text-xs text-soft">
+            <div className="mt-3 grid grid-cols-3 gap-2 @md:grid-cols-5 @min-[40rem]:grid-cols-9">
+              <label className="text-xs whitespace-nowrap text-soft">
                 Weight g
                 <NumberInput
-                  className="field mt-1 h-10 px-2 font-semibold"
+                  className="field mt-1 block h-10 px-2 font-semibold"
                   aria-label={`${item.name}, weight in grams. Changes all its numbers.`}
                   value={item.grams}
                   onValue={(grams) => change(rowId, (row) => ({ ...row, item: scaleItem(row.base, grams) }))}
                 />
               </label>
               {FIELDS.map(({ key, label, name }) => (
-                <label key={key} className="text-xs text-soft">
+                <label key={key} className="text-xs whitespace-nowrap text-soft">
                   {label}
                   <NumberInput
-                    className="field mt-1 h-10 px-2"
+                    className="field mt-1 block h-10 px-2"
                     aria-label={`${item.name}, ${name}`}
                     value={item[key]}
                     onValue={(value) =>

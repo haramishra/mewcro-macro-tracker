@@ -89,7 +89,7 @@ async function Progress() {
 
         {!WEIGHT_TRACKING && (
           <section className="lead lg:flex lg:items-center lg:gap-12">
-            <div className="lg:w-80 lg:shrink-0">
+            <div className={counted < ESTIMATE_DAYS ? "" : "lg:w-80 lg:shrink-0"}>
               {counted < ESTIMATE_DAYS ? (
                 <>
                   <h2 className="title">Estimated weight change</h2>
@@ -175,8 +175,8 @@ async function Progress() {
                 <p className="mt-1">This fills in after your first full day of logging.</p>
               </>
             )}
-            <p className="mt-2 text-sm text-soft">
-              {basedOn}. Left out: today, days with no meals, and days under half of maintenance.
+            <p className="mt-3 text-sm text-soft">
+              Left out: today, days with no meals, and days under half of maintenance.
             </p>
           </div>
 
@@ -190,7 +190,7 @@ async function Progress() {
                       Estimated change from today if you keep eating about {num(recent.pace.calories)} kcal a day, your
                       average over {recent.counted} full days in the last 28.
                     </p>
-                    <div className="mt-1 -mb-3">
+                    <div className="mt-2 -mb-3">
                       <Total name="In 4 weeks" value={changeText(recent.pace.in4Weeks)} />
                       <Total name="In 12 weeks" value={changeText(recent.pace.in12Weeks)} />
                     </div>

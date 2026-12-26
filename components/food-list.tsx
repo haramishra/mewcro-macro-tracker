@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { deleteFood, saveFood, saveMeal } from "@/app/actions";
 import { mealTypeAt } from "@/lib/dates";
 import { num } from "@/lib/format";
@@ -61,17 +61,19 @@ const toInput = (draft: Draft, id?: string): FoodInput => ({
   sodium_mg: optional(draft.sodium_mg),
 });
 
-export function FoodList({ foods, today }: { foods: Food[]; today: string }) {
+export function FoodList({ foods, today, intro }: { foods: Food[]; today: string; intro: ReactNode }) {
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-5">
-      {adding ? (
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 lg:flex-nowrap">
+        {intro}
+        {!adding && <Button onClick={() => setAdding(true)}>Add a food</Button>}
+      </div>
+      {adding && (
         <section className="surface">
           <h2 className="title mb-4">Add a food</h2>
           <FoodForm onDone={() => setAdding(false)} />
         </section>
-      ) : (
-        <Button onClick={() => setAdding(true)}>Add a food</Button>
       )}
       {foods.length > 0 ? (
         <ul className="surface py-2 sm:py-3">
@@ -136,50 +138,56 @@ function FoodRow({ food, today }: { food: Food; today: string }) {
   }
 
   return (
-    <li className="not-first:border-t py-3">
-      <div className="flex items-baseline justify-between gap-4">
-        <span className="min-w-0 font-medium break-words">{food.name}</span>
-        <span className="shrink-0 font-semibold">{num(food.calories)} kcal</span>
-      </div>
-      <p className="text-sm break-words text-soft">
-        Per {food.serving_name} ({amount(food.serving_grams)} g): protein {amount(food.protein_g)} g, carbs{" "}
-        {amount(food.carbs_g)} g, fat {amount(food.fat_g)} g
-      </p>
-      <div className="mt-1 flex items-center gap-4">
-        {mode === "delete" ? (
-          <>
-            <span className="text-sm font-semibold">Delete it?</span>
-            <Button variant="link" size="text" disabled={busy} onClick={remove}>
-              {busy ? "Deleting…" : "Delete"}
-            </Button>
-            <Button variant="link" size="text" disabled={busy} onClick={() => setMode("view")}>
-              Keep it
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              variant="link"
-              size="text"
-              aria-label={`Log ${food.name}`}
-              onClick={() => {
-                setSavedOn(null);
-                setLogging(foodToMeal(food, mealTypeAt(), today));
-              }}
-            >
-              Log
-            </Button>
-            <Button variant="link" size="text" aria-label={`Edit ${food.name}`} onClick={() => setMode("edit")}>
-              Edit
-            </Button>
-            <Button variant="link" size="text" aria-label={`Delete ${food.name}`} onClick={() => setMode("delete")}>
-              Delete
-            </Button>
-          </>
-        )}
+    <li className="not-first:border-t py-4">
+      <div className="grid gap-x-8 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto_14rem] lg:items-center">
+        <div className="min-w-0">
+          <p className="font-medium break-words">{food.name}</p>
+          <p className="text-sm break-words text-soft">
+            Per {food.serving_name} ({amount(food.serving_grams)} g)
+          </p>
+        </div>
+        <dl className="grid grid-cols-4 gap-x-2 lg:grid-cols-[repeat(4,5rem)] lg:text-right">
+          <Fact name="Calories" value={num(food.calories)} />
+          <Fact name="Protein" color="bg-protein" value={`${amount(food.protein_g)} g`} />
+          <Fact name="Carbs" color="bg-carbs" value={`${amount(food.carbs_g)} g`} />
+          <Fact name="Fat" color="bg-fat" value={`${amount(food.fat_g)} g`} />
+        </dl>
+        <div className="flex items-center gap-4 lg:justify-end">
+          {mode === "delete" ? (
+            <>
+              <span className="text-sm font-semibold">Delete it?</span>
+              <Button variant="link" size="text" disabled={busy} onClick={remove}>
+                {busy ? "Deleting…" : "Delete"}
+              </Button>
+              <Button variant="link" size="text" disabled={busy} onClick={() => setMode("view")}>
+                Keep it
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Log ${food.name}`}
+                onClick={() => {
+                  setSavedOn(null);
+                  setLogging(foodToMeal(food, mealTypeAt(), today));
+                }}
+              >
+                Log
+              </Button>
+              <Button variant="link" size="text" aria-label={`Edit ${food.name}`} onClick={() => setMode("edit")}>
+                Edit
+              </Button>
+              <Button variant="link" size="text" aria-label={`Delete ${food.name}`} onClick={() => setMode("delete")}>
+                Delete
+              </Button>
+            </>
+          )}
+        </div>
       </div>
       {savedOn && (
-        <p role="status" className="text-sm text-soft">
+        <p role="status" className="mt-3 text-sm text-soft">
           {savedOn === today ? (
             <>
               Saved to{" "}
@@ -192,10 +200,23 @@ function FoodRow({ food, today }: { food: Food; today: string }) {
           )}
         </p>
       )}
-      <Problem>{problem}</Problem>
+      <div className="has-[p]:mt-3 [&>*]:mb-0">
+        <Problem>{problem}</Problem>
+      </div>
     </li>
   );
 }
+
+/** One number from the label, with its name underneath as on Today. */
+const Fact = ({ name, value, color }: { name: string; value: string; color?: string }) => (
+  <div className="flex flex-col-reverse">
+    <dt className="flex items-center gap-1.5 text-xs text-soft lg:justify-end">
+      {color && <span aria-hidden className={`size-1.5 rounded-full ${color}`} />}
+      {name}
+    </dt>
+    <dd className="leading-snug font-semibold">{value}</dd>
+  </div>
+);
 
 /** Label numbers often have a decimal, such as 1.5 g of fat. */
 const amount = (value: number) => num(value, Number.isInteger(value) ? 0 : 1);
@@ -239,15 +260,22 @@ function FoodForm({ food, onDone }: { food?: Food; onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={save} noValidate className="space-y-5">
-      <Field label="Name" placeholder="Brand and product, such as MuscleBlaze Whey" maxLength={100} autoFocus {...field("name")} />
-      <div className="grid grid-cols-2 items-start gap-4">
+    <form onSubmit={save} noValidate className="@container space-y-5">
+      <div className="grid grid-cols-2 items-start gap-4 @xl:grid-cols-4">
+        <Field
+          className="col-span-2"
+          label="Name"
+          placeholder="Brand and product, such as MuscleBlaze Whey"
+          maxLength={100}
+          autoFocus
+          {...field("name")}
+        />
         <Field label="One serving is a" placeholder="scoop" maxLength={40} {...field("serving_name")} />
         <Field label="Serving weight" unit="g" {...number} {...field("serving_grams")} />
       </div>
       <fieldset>
         <legend className="mb-3 text-sm text-soft">In one serving, from the label</legend>
-        <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 items-start gap-4 @xl:grid-cols-4">
           {REQUIRED.map(({ key, label, unit }) => (
             <Field key={key} label={label} unit={unit} {...number} {...field(key)} />
           ))}
@@ -257,7 +285,7 @@ function FoodForm({ food, onDone }: { food?: Food; onDone: () => void }) {
         <legend className="mb-3 text-sm text-soft">
           Optional. Anything left empty is estimated when you describe a meal, and counts as 0 when you log the food here.
         </legend>
-        <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 items-start gap-4 @xl:grid-cols-4">
           {OPTIONAL.map(({ key, label, unit }) => (
             <Field key={key} label={label} unit={unit} {...number} {...field(key)} />
           ))}

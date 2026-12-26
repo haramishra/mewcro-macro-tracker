@@ -214,6 +214,13 @@
     color-scheme: dark;
     box-shadow: 0 16px 32px -20px oklch(0.2 0.01 50 / 0.5);
   }
+  /* One choice in a Segments row. Quiet until it is pointed at or picked. */
+  .segment {
+    @apply relative rounded-control text-center font-medium text-soft transition-[scale,opacity,color] duration-150 hover:text-ink active:scale-95 active:opacity-70 aria-pressed:font-semibold aria-pressed:text-ink motion-reduce:active:scale-100;
+    &[aria-current] {
+      @apply font-semibold text-ink;
+    }
+  }
   .keycap {
     @apply rounded-sm border bg-fill px-1.5 font-sans text-xs leading-5 text-soft;
   }

@@ -8,13 +8,16 @@ import {
   check,
   DeficitFields,
   MacroFields,
+  outcome,
   toDraft,
   toProfile,
   WeightFields,
   workOut,
   type Draft,
   type Errors,
+  type Worked,
 } from "@/components/plan-form";
+import { LabelRow, MacroShare } from "@/components/nutrition-label";
 import { Button } from "@/components/ui/button";
 import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
@@ -67,64 +70,100 @@ export function SettingsForm({ profile, trendKg, today }: { profile: Profile; tr
 
   return (
     <form
-      className="max-w-2xl space-y-5"
+      className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         save();
       }}
     >
-      <Section title="About you">
-        <AboutFields {...fields} />
-      </Section>
-      <Section title="Weight">
-        <WeightFields {...fields} startLabel="Starting weight" />
-        {WEIGHT_TRACKING && (
-          <p className="mt-3 text-sm text-soft">Changing these doesn&apos;t change your weigh-ins. Edit those on Progress.</p>
-        )}
-      </Section>
-      <Section title="Maintenance calories">
-        <Field
-          className="max-w-xs"
-          label="Maintenance"
-          unit="kcal"
-          type="number"
-          inputMode="numeric"
-          value={draft.maintenance_calories}
-          error={errors.maintenance_calories}
-          onChange={(event) => fields.set({ maintenance_calories: event.target.value })}
-        />
-        {worked.estimate > 0 && Number(draft.maintenance_calories) !== worked.estimate && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="text-sm">
-              The formula estimates {num(worked.estimate)} at {num(kg, 1)} kg.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => fields.set({ maintenance_calories: String(worked.estimate) })}
-            >
-              Use this
+      <div className="min-w-0 space-y-5">
+        <Section title="About you">
+          <AboutFields {...fields} />
+        </Section>
+        <Section title="Weight">
+          <WeightFields {...fields} startLabel="Starting weight" />
+          {WEIGHT_TRACKING && (
+            <p className="mt-3 text-sm text-soft">Changing these doesn&apos;t change your weigh-ins. Edit those on Progress.</p>
+          )}
+        </Section>
+        <Section title="Maintenance calories">
+          <Field
+            className="max-w-xs"
+            label="Maintenance"
+            unit="kcal"
+            type="number"
+            inputMode="numeric"
+            value={draft.maintenance_calories}
+            error={errors.maintenance_calories}
+            onChange={(event) => fields.set({ maintenance_calories: event.target.value })}
+          />
+          {worked.estimate > 0 && Number(draft.maintenance_calories) !== worked.estimate && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <p className="text-sm">
+                The formula estimates {num(worked.estimate)} at {num(kg, 1)} kg.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => fields.set({ maintenance_calories: String(worked.estimate) })}
+              >
+                Use this
+              </Button>
+            </div>
+          )}
+        </Section>
+        <Section title="Deficit">
+          <DeficitFields {...fields} worked={worked} kg={kg} from={today} showOutcome={false} />
+        </Section>
+      </div>
+      {/* After the deficit on phones, where it changes. Beside the whole form on wide screens. */}
+      <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="lg:sticky lg:top-24">
+          <PlanSoFar draft={draft} worked={worked} kg={kg} today={today} />
+        </div>
+      </div>
+      <div className="min-w-0 space-y-5">
+        <Section title="Macros">
+          <MacroFields {...fields} worked={worked} />
+        </Section>
+        <div>
+          <Problem>{problem}</Problem>
+          <div className="flex items-center gap-4">
+            <Button type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Save changes"}
             </Button>
+            <p role="status">{saved && "Saved. Your history now uses these numbers."}</p>
           </div>
-        )}
-      </Section>
-      <Section title="Deficit">
-        <DeficitFields {...fields} worked={worked} kg={kg} from={today} />
-      </Section>
-      <Section title="Macros">
-        <MacroFields {...fields} worked={worked} />
-      </Section>
-      <div>
-        <Problem>{problem}</Problem>
-        <div className="flex items-center gap-4">
-          <Button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save changes"}
-          </Button>
-          <p role="status">{saved && "Saved. Your history now uses these numbers."}</p>
         </div>
       </div>
     </form>
+  );
+}
+
+/** What the form adds up to as it stands, saved or not. */
+function PlanSoFar({ draft, worked, kg, today }: { draft: Draft; worked: Worked; kg: number; today: string }) {
+  const { target, weeklyLoss, goalDate } = outcome({ draft, worked, kg, from: today });
+  const { protein_g, carbs_g, fat_g } = toProfile(draft);
+  return (
+    <section aria-labelledby="plan-so-far" className="lead">
+      <h2 id="plan-so-far" className="title">
+        Daily calorie target
+      </h2>
+      <div aria-live="polite">
+        <p className="mt-3">
+          <span className="display text-5xl leading-none">{target}</span> <span className="ml-1 text-soft">kcal</span>
+        </p>
+        <div className="mt-4 border-t">
+          <LabelRow name="Expected loss per week" detail={<strong className="text-base">{weeklyLoss}</strong>} />
+          <LabelRow name="Estimated goal date" detail={<strong className="text-base">{goalDate}</strong>} />
+        </div>
+      </div>
+      <div className="border-t pt-4">
+        <MacroShare totals={{ protein_g, carbs_g, fat_g }} />
+      </div>
+      <p className="mt-5 text-sm text-soft">Updates as you edit. Save to use it.</p>
+    </section>
   );
 }
 

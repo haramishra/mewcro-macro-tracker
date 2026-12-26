@@ -18,9 +18,11 @@ export async function WeekSoFar({ profile, today }: { profile: Profile; today: s
   return (
     <section aria-label="Week so far" className="surface flex flex-wrap items-baseline justify-between gap-x-6 sm:py-5">
       <p className="font-medium">{weekSummary(balance, counted)}</p>
-      <p className="text-sm text-soft">
-        {counted} of {plural(elapsed, "day")} counted
-      </p>
+      {counted > 0 && (
+        <p className="text-sm text-soft">
+          {counted} of {plural(elapsed, "day")} counted
+        </p>
+      )}
     </section>
   );
 }

@@ -28,6 +28,7 @@ export type ChartDay = { date: string; isToday: boolean } & Partial<Totals>;
 
 const xAxis = (days: number) => ({
   dataKey: "date",
+  height: 22,
   tickLine: false,
   axisLine: { stroke: FAINT },
   tick: { fill: SOFT, fontSize: 12 },

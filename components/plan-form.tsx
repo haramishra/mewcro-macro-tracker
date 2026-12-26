@@ -205,6 +205,19 @@ export function WeightFields({ draft, errors, set, startLabel }: FieldProps & { 
 
 const PRESETS = ["250", "500", "750"];
 
+/** What the plan leads to, ready to show. Dashes until the numbers make sense. */
+export function outcome({ draft, worked, kg, from }: { draft: Draft; worked: Worked; kg: number; from: string }) {
+  const { deficit, target } = worked;
+  const ready = target > 0 && deficit >= 0;
+  const goalDate = ready ? plannedGoalDate(from, kg - Number(draft.goal_weight_kg), deficit) : null;
+  return {
+    ready,
+    target: ready ? num(target) : "–",
+    weeklyLoss: ready ? `${num(weeklyLossKg(deficit), 2)} kg` : "–",
+    goalDate: !ready ? "–" : goalDate ? shortFull(goalDate) : "None at this pace",
+  };
+}
+
 export function DeficitFields({
   draft,
   errors,
@@ -212,10 +225,10 @@ export function DeficitFields({
   worked,
   kg,
   from,
-}: FieldProps & { worked: Worked; kg: number; from: string }) {
-  const { maintenance, deficit, target } = worked;
-  const ready = target > 0 && deficit >= 0;
-  const goalDate = ready ? plannedGoalDate(from, kg - Number(draft.goal_weight_kg), deficit) : null;
+  showOutcome = true,
+}: FieldProps & { worked: Worked; kg: number; from: string; showOutcome?: boolean }) {
+  const { maintenance, deficit } = worked;
+  const { ready, target, weeklyLoss, goalDate } = outcome({ draft, worked, kg, from });
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
@@ -242,17 +255,13 @@ export function DeficitFields({
         />
       </div>
       {errors.deficit_calories && <p className="text-sm font-semibold text-destructive">{errors.deficit_calories}</p>}
-      <div aria-live="polite" className="rounded-xl bg-fill px-4 py-1">
-        <LabelRow name="Daily calorie target" detail={<Figure>{ready ? num(target) : "–"}</Figure>} />
-        <LabelRow
-          name="Expected loss per week"
-          detail={<Figure>{ready ? `${num(weeklyLossKg(deficit), 2)} kg` : "–"}</Figure>}
-        />
-        <LabelRow
-          name="Estimated goal date"
-          detail={<Figure>{!ready ? "–" : goalDate ? shortFull(goalDate) : "None at this pace"}</Figure>}
-        />
-      </div>
+      {showOutcome && (
+        <div aria-live="polite" className="rounded-xl bg-fill px-4 py-1">
+          <LabelRow name="Daily calorie target" detail={<Figure>{target}</Figure>} />
+          <LabelRow name="Expected loss per week" detail={<Figure>{weeklyLoss}</Figure>} />
+          <LabelRow name="Estimated goal date" detail={<Figure>{goalDate}</Figure>} />
+        </div>
+      )}
       {ready && <Warnings maintenance={maintenance} deficit={deficit} bmrKcal={worked.bmrKcal} kg={kg} />}
     </div>
   );

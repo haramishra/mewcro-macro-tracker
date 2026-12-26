@@ -9,7 +9,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-action text-primary-foreground hover:bg-action-hover disabled:bg-fill-strong disabled:text-soft",
         outline:
-          "bg-fill text-ink hover:bg-fill-strong contrast-more:border contrast-more:border-ink aria-pressed:bg-action aria-pressed:text-primary-foreground disabled:opacity-45",
+          "bg-fill text-ink hover:bg-fill-strong contrast-more:border contrast-more:border-ink aria-pressed:bg-action aria-pressed:text-primary-foreground aria-pressed:hover:bg-action-hover disabled:opacity-45",
         link: "text-ink hover:bg-fill contrast-more:underline disabled:opacity-45",
       },
       size: {

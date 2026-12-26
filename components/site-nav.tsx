@@ -33,7 +33,7 @@ export function SiteNav() {
               key={href}
               href={href}
               aria-current={pathname === href ? "page" : undefined}
-              className="group relative flex flex-col items-center justify-center gap-0.5 rounded-control py-1.5 text-[0.6875rem] font-medium tracking-[0.01em] transition-[scale,opacity] duration-150 active:scale-95 active:opacity-70 aria-[current=page]:font-semibold motion-reduce:active:scale-100 sm:h-10 sm:py-0 sm:text-[0.9375rem] sm:tracking-normal"
+              className="segment group flex flex-col items-center justify-center gap-0.5 py-1.5 text-[0.6875rem] tracking-[0.01em] sm:h-10 sm:py-0 sm:text-[0.9375rem] sm:tracking-normal"
             >
               <Icon aria-hidden className="size-5 group-aria-[current=page]:text-primary sm:hidden" />
               {label}

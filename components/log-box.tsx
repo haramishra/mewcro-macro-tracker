@@ -94,7 +94,7 @@ export function LogBox({
                 {DAYS.map((name) => (
                   <label
                     key={name}
-                    className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium has-checked:font-semibold has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                    className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium text-soft transition-colors duration-150 hover:text-ink has-checked:font-semibold has-checked:text-ink has-disabled:hover:text-soft has-checked:has-disabled:hover:text-ink has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                   >
                     <input
                       type="radio"
@@ -111,7 +111,7 @@ export function LogBox({
           </div>
           <textarea
             id="meal-text"
-            className="field block h-auto min-h-24 resize-y px-4 py-3 text-lg leading-snug"
+            className="field block h-auto min-h-24 resize-y px-4 py-3 text-lg leading-snug read-only:resize-none read-only:text-soft read-only:hover:border-input"
             rows={3}
             maxLength={MAX_MEAL_TEXT}
             placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"

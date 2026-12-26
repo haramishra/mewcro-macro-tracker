@@ -17,7 +17,7 @@ export default function SettingsPage() {
       <Suspense fallback={<Loading />}>
         <Settings />
       </Suspense>
-      <form action={signOut} className="mt-8 max-w-2xl border-t pt-6">
+      <form action={signOut} className="mt-8 border-t pt-6">
         <Button type="submit" variant="outline">
           Sign out
         </Button>

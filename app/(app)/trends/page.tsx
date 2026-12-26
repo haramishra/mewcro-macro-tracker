@@ -43,7 +43,7 @@ function Heading({ range }: { range?: number }) {
               href={`/trends?range=${days}`}
               scroll={false}
               aria-current={days === range ? "true" : undefined}
-              className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium transition-[scale,opacity] duration-150 active:scale-95 active:opacity-70 aria-[current=true]:font-semibold motion-reduce:active:scale-100"
+              className="segment py-1.5 text-[0.9375rem]"
             >
               {days} days
             </Link>
@@ -82,15 +82,16 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
       <div className="space-y-5">
         <section className="lead">
           <h2 className="sr-only">Daily averages</h2>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
-            <Summary name="Calories a day" value={average ? num(average.calories) : "–"} />
-            <Summary name="Protein" value={average ? `${num(average.protein_g)} g` : "–"} />
-            <Summary name="Carbs" value={average ? `${num(average.carbs_g)} g` : "–"} />
-            <Summary name="Fat" value={average ? `${num(average.fat_g)} g` : "–"} />
-            <Summary name="Fiber" value={average ? `${num(average.fiber_g)} g` : "–"} />
-            <Summary name="Days logged" value={`${days} of ${range}`} />
+          <dl className="grid grid-cols-4 items-end gap-x-3 gap-y-5 sm:gap-x-6 lg:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]">
+            <Summary lead name="Calories a day" value={average ? num(average.calories) : "–"} />
+            <Summary name="Protein" color="bg-protein" value={average ? `${num(average.protein_g)} g` : "–"} />
+            <Summary name="Carbs" color="bg-carbs" value={average ? `${num(average.carbs_g)} g` : "–"} />
+            <Summary name="Fat" color="bg-fat" value={average ? `${num(average.fat_g)} g` : "–"} />
+            <Summary name="Fiber" color="bg-fiber" value={average ? `${num(average.fiber_g)} g` : "–"} />
+            {/* Beside the calories until everything fits on one line. */}
+            <Summary name="Days logged" className="max-lg:order-first max-lg:col-span-2" value={`${days} of ${range}`} />
           </dl>
-          <p className="mt-4 text-sm text-soft">
+          <p className="mt-5 border-t pt-4 text-sm text-soft">
             Averages use logged days only, and leave out today because it isn&apos;t finished
           </p>
         </section>
@@ -162,7 +163,7 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
                 </div>
               ))}
             </dl>
-            <p className="mt-2 text-sm text-soft">Per logged day, so the four add up to your daily average</p>
+            <p className="mt-4 text-sm text-soft">Per logged day, so the four add up to your daily average</p>
           </Block>
         )}
 
@@ -176,11 +177,30 @@ const Block = ({ children }: { children: ReactNode }) => (
   <div className="surface">{children}</div>
 );
 
-function Summary({ name, value }: { name: string; value: string }) {
+function Summary({
+  name,
+  value,
+  color,
+  lead,
+  className = "",
+}: {
+  name: string;
+  value: string;
+  /** The macro's color, for a dot beside its name. */
+  color?: string;
+  /** The number the page is about. */
+  lead?: boolean;
+  className?: string;
+}) {
   return (
-    <div>
-      <dt className="text-sm text-soft">{name}</dt>
-      <dd className="display text-2xl leading-tight whitespace-nowrap">{value}</dd>
+    <div className={lead ? "max-lg:order-first max-lg:col-span-2" : className}>
+      <dt className="flex items-center gap-1.5 text-sm text-soft">
+        {color && <span aria-hidden className={`size-2 rounded-full ${color}`} />}
+        {name}
+      </dt>
+      <dd className={`display whitespace-nowrap ${lead ? "mt-1 text-5xl leading-none" : "text-xl leading-tight sm:text-2xl"}`}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -212,9 +232,9 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
             <thead className="text-sm text-soft">
               <tr>
                 <th className="py-2 text-left font-medium">Average a day</th>
-                <th className="py-2 text-right font-medium">Last 7</th>
-                <th className="py-2 text-right font-medium">Before</th>
-                {report.comparable && <th className="py-2 text-right font-medium">Change</th>}
+                <th className="py-2 sm:w-1/5 text-right font-medium">Last 7</th>
+                <th className="py-2 sm:w-1/5 text-right font-medium">Before</th>
+                {report.comparable && <th className="py-2 sm:w-1/4 text-right font-medium">Change</th>}
               </tr>
             </thead>
             <tbody>
