@@ -154,7 +154,14 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
               >
                 Log again
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setMode("edit")}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSavedOn(null);
+                  setMode("edit");
+                }}
+              >
                 Edit
               </Button>
               <Button size="sm" variant="outline" onClick={() => setMode("delete")}>

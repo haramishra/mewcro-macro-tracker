@@ -37,7 +37,8 @@ const xAxis = (days: number) => ({
     formatDate(date, days <= 8 ? { weekday: "short" } : { day: "numeric", month: "short" }),
 });
 const yAxis = {
-  width: 42,
+  // Fits "−1,000". Any narrower cuts off the minus sign.
+  width: 48,
   tickLine: false,
   axisLine: false,
   tick: { fill: SOFT, fontSize: 12 },
