@@ -20,13 +20,13 @@ export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
     );
   }
   return (
-    <div className="space-y-5">
+    <div className="surface space-y-6 pb-2 sm:pb-3">
       {MEAL_TYPES.map((type) => {
         const group = meals.filter((meal) => meal.meal_type === type);
         if (group.length === 0) return null;
         const calories = group.reduce((sum, meal) => sum + meal.calories, 0);
         return (
-          <section key={type} className="surface pb-2 sm:pb-3">
+          <section key={type}>
             <h2 className="flex items-baseline title justify-between pb-2">
               <span className="capitalize">{type}</span>
               <span className="text-soft">{num(calories)} kcal</span>

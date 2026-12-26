@@ -83,8 +83,8 @@ const StackedBar = (props: BarShapeProps) => <DayBar {...props} height={Math.max
 
 /** A white casing keeps the line visible where it crosses bars. */
 const levelLine = (y: number) => [
-  <ReferenceLine key="casing" y={y} stroke={LABEL} strokeWidth={4} zIndex={500} />,
-  <ReferenceLine key="line" y={y} stroke={INK} strokeWidth={1.5} zIndex={501} />,
+  <ReferenceLine key="casing" y={y} stroke={LABEL} strokeWidth={3} zIndex={500} />,
+  <ReferenceLine key="line" y={y} stroke={INK} strokeWidth={1.25} zIndex={501} />,
 ];
 
 type TooltipState<T> = { active?: boolean; payload?: readonly { payload?: T }[] };
@@ -242,7 +242,7 @@ export function ChangeChart({ data }: { data: ChangeDay[] }) {
   const max = Math.max(0, ...values);
   const room = min === max ? 0.1 : 0;
   return (
-    <ComposedChart data={data} {...chart(220)}>
+    <ComposedChart data={data} {...chart(240)}>
       {grid}
       <XAxis {...xAxis(data.length)} axisLine={false} />
       <YAxis {...yAxis} {...scale(min - room, max + room, 0.1)} tickFormatter={(value: number) => signed(value, 1)} />
@@ -252,7 +252,7 @@ export function ChangeChart({ data }: { data: ChangeDay[] }) {
         dataKey="kg"
         type="linear"
         stroke={INK}
-        strokeWidth={3}
+        strokeWidth={2.5}
         strokeLinecap="round"
         strokeLinejoin="round"
         dot={false}

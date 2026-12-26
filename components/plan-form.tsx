@@ -98,7 +98,7 @@ function Choices<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex gap-3 rounded-xl border border-transparent bg-fill px-4 py-3 transition-[background-color,border-color,scale] duration-150 hover:bg-fill-strong active:scale-[0.99] motion-reduce:active:scale-100 contrast-more:border-ink has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            className="flex gap-3 rounded-xl border px-4 py-3 transition-[background-color,border-color,scale] duration-150 hover:bg-fill active:scale-[0.99] motion-reduce:active:scale-100 contrast-more:border-ink has-checked:border-ink has-checked:bg-fill has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"

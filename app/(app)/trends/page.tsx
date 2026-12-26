@@ -80,7 +80,7 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
     <>
       <Heading range={range} />
       <div className="space-y-5">
-        <section className="surface">
+        <section className="lead">
           <h2 className="sr-only">Daily averages</h2>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
             <Summary name="Calories a day" value={average ? num(average.calories) : "–"} />
@@ -90,7 +90,7 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
             <Summary name="Fiber" value={average ? `${num(average.fiber_g)} g` : "–"} />
             <Summary name="Days logged" value={`${days} of ${range}`} />
           </dl>
-          <p className="mt-2 text-sm text-soft">
+          <p className="mt-4 text-sm text-soft">
             Averages use logged days only, and leave out today because it isn&apos;t finished
           </p>
         </section>
@@ -154,7 +154,7 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
                   <dd className="flex items-center gap-2">
                     <span
                       aria-hidden
-                      className={`h-4 min-w-1 rounded-sm ${calories === largest ? "bg-primary" : "bg-bar"}`}
+                      className={`h-2.5 min-w-1 rounded-full ${calories === largest ? "bg-ink" : "bg-bar"}`}
                       style={{ width: `calc((100% - 3.5rem) * ${largest ? calories / largest : 0})` }}
                     />
                     <strong>{num(calories)}</strong>

@@ -39,7 +39,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
     <>
       <DateNav date={date} today={today} />
       <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-6">
-        <div className="lg:col-start-2">
+        <div className="min-w-0 lg:col-start-2">
           <LogBox viewedDate={date} today={today} recent={loadRecentMeals(today)} />
         </div>
 

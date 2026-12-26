@@ -148,14 +148,14 @@ export function NutritionLabel({
   });
 
   return (
-    <section aria-label={`Nutrition for ${longDate(date)}`} className="surface">
+    <section aria-label={`Nutrition for ${longDate(date)}`} className="lead">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="title">Nutrition</h2>
         <span className="text-sm text-soft">{mealCount === 0 ? "No meals yet" : plural(mealCount, "meal")}</span>
       </div>
       <p className="text-sm text-soft">{formatDate(date, { weekday: "long", day: "numeric", month: "long" })}</p>
       {/* The heavy rule from a printed nutrition label. Only here. */}
-      <div aria-hidden className="mt-3 h-2 bg-ink" />
+      <div aria-hidden className="mt-3 h-1 bg-ink" />
 
       <CalorieRing value={calories} target={target} />
 
@@ -193,7 +193,7 @@ function CalorieRing({ value, target }: { value: number; target: number }) {
   const share = target > 0 ? Math.min(1, value / target) : 0;
   return (
     <div className="relative mx-auto mt-6 size-52">
-      <svg aria-hidden viewBox="0 0 200 200" fill="none" strokeWidth={16} className="size-full -rotate-90">
+      <svg aria-hidden viewBox="0 0 200 200" fill="none" strokeWidth={12} className="size-full -rotate-90">
         <circle cx={100} cy={100} r={RADIUS} className="stroke-fill-strong" />
         {share > 0 && (
           <circle

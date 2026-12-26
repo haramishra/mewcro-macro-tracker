@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Personal macro tracker",
 };
 
-export const viewport: Viewport = { themeColor: "#f6f6f6", colorScheme: "light", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#f4f2f1", colorScheme: "light", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

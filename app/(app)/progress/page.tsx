@@ -83,70 +83,42 @@ async function Progress() {
   }));
 
   return (
-    <div className={WEIGHT_TRACKING ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start" : "max-w-3xl"}>
+    <div className={WEIGHT_TRACKING ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start" : ""}>
       <div className="min-w-0 space-y-5">
         {WEIGHT_TRACKING && <Headline startKg={startKg} goalKg={goalKg} trend={trend} start={start} today={today} />}
 
         {!WEIGHT_TRACKING && (
-          <section className="surface">
-            {counted < ESTIMATE_DAYS ? (
-              <>
-                <h2 className="title">Estimated weight change</h2>
-                <p className="mt-1">
-                  This needs {ESTIMATE_DAYS} full days of logging. So far there {counted === 1 ? "is" : "are"} {counted}.
-                </p>
-              </>
-            ) : (
-              <EstimateHeadline kg={estimate.kg} start={start} today={today} />
-            )}
-            <p className="mt-3">
-              {basedOn}.
-              {usable.totalDays - counted > 0.2 * usable.totalDays && " The missing days could change the picture."}
-            </p>
-            {counted >= ESTIMATE_DAYS && (
-              <p className="mt-1 text-sm text-soft">
-                Worked out from your food log, not a scale. Water can move real weight by a kilo or more, and food that
-                wasn&apos;t logged makes a loss look bigger.
-              </p>
-            )}
-          </section>
-        )}
-
-        {!WEIGHT_TRACKING && counted >= ESTIMATE_DAYS && (
-          <>
-            <div className="surface">
-              <ChartSection title="Estimated change, kg">
-                <ChangeChart data={estimate.series} />
-              </ChartSection>
-            </div>
-
-            <section className="surface">
-              <h2 className="title">At your recent pace</h2>
-              {recent.pace ? (
+          <section className="lead lg:flex lg:items-center lg:gap-12">
+            <div className="lg:w-80 lg:shrink-0">
+              {counted < ESTIMATE_DAYS ? (
                 <>
-                  <p className="mt-1 text-sm text-soft">
-                    Estimated change from today if you keep eating about {num(recent.pace.calories)} kcal a day, your
-                    average over {recent.counted} full days in the last 28.
+                  <h2 className="title">Estimated weight change</h2>
+                  <p className="mt-1">
+                    This needs {ESTIMATE_DAYS} full days of logging. So far there {counted === 1 ? "is" : "are"} {counted}.
                   </p>
-                  <div className="mt-1 -mb-3">
-                    <Total name="In 4 weeks" value={changeText(recent.pace.in4Weeks)} />
-                    <Total name="In 12 weeks" value={changeText(recent.pace.in12Weeks)} />
-                  </div>
-                  {isFastLoss(recent.pace.weeklyKg, startKg) && (
-                    <p className="mt-4">
-                      This is a fast pace. Check that your days are fully logged. If they are, consider eating a little
-                      more, and talk to a doctor before keeping it up.
-                    </p>
-                  )}
                 </>
               ) : (
-                <p className="mt-1">
-                  This needs {ESTIMATE_DAYS} full days of logging in the last 28. So far there{" "}
-                  {recent.counted === 1 ? "is" : "are"} {recent.counted}.
+                <EstimateHeadline kg={estimate.kg} start={start} today={today} />
+              )}
+              <p className="mt-3">
+                {basedOn}.
+                {usable.totalDays - counted > 0.2 * usable.totalDays && " The missing days could change the picture."}
+              </p>
+              {counted >= ESTIMATE_DAYS && (
+                <p className="mt-1 text-sm text-soft">
+                  Worked out from your food log, not a scale. Water can move real weight by a kilo or more, and food that
+                  wasn&apos;t logged makes a loss look bigger.
                 </p>
               )}
-            </section>
-          </>
+            </div>
+            {counted >= ESTIMATE_DAYS && (
+              <div className="min-w-0 flex-1 max-lg:mt-8">
+                <ChartSection title="Estimated change, kg">
+                  <ChangeChart data={estimate.series} />
+                </ChartSection>
+              </div>
+            )}
+          </section>
         )}
 
         {WEIGHT_TRACKING && (
@@ -183,70 +155,103 @@ async function Progress() {
           </section>
         )}
 
-        <div className="surface">
-          {counted > 0 ? (
-            <ChartSection
-              title={`Daily deficit${deficitFrom > start ? `, last ${DEFICIT_CHART_DAYS} days` : ""}`}
-              keys={
-                <>
-                  {usable.days.some((day) => day.deficit < 0) && <Key mark="bg-primary">Surplus</Key>}
-                  <Key mark="line">Planned {num(planned)}</Key>
-                </>
-              }
-            >
-              <DeficitBars data={deficitDays} planned={planned} />
-            </ChartSection>
-          ) : (
-            <>
-              <h2 className="title">Daily deficit</h2>
-              <p className="mt-1">This fills in after your first full day of logging.</p>
-            </>
-          )}
-          <p className="mt-2 text-sm text-soft">
-            {basedOn}. Left out: today, days with no meals, and days under half of maintenance.
-          </p>
-        </div>
-
-        <section className="surface">
-          <h2 className="sr-only">Totals</h2>
-          <div className="-my-3">
-            <Total
-              name={surplus ? "Total surplus" : "Total deficit"}
-              value={counted ? `${num(surplus ? -usable.totalDeficit : usable.totalDeficit)} kcal` : "–"}
-            />
-            <Total
-              name={surplus ? "Average daily surplus" : "Average daily deficit"}
-              value={counted ? num((surplus ? -usable.totalDeficit : usable.totalDeficit) / counted) : "–"}
-              plan={`planned ${surplus ? "deficit " : ""}${num(planned)}`}
-            />
-            {WEIGHT_TRACKING && (
+        <div className={WEIGHT_TRACKING ? "space-y-5" : "grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start"}>
+          <div className="surface">
+            {counted > 0 ? (
+              <ChartSection
+                title={`Daily deficit${deficitFrom > start ? `, last ${DEFICIT_CHART_DAYS} days` : ""}`}
+                keys={
+                  <>
+                    {usable.days.some((day) => day.deficit < 0) && <Key mark="bg-primary">Surplus</Key>}
+                    <Key mark="line">Planned {num(planned)}</Key>
+                  </>
+                }
+              >
+                <DeficitBars data={deficitDays} planned={planned} />
+              </ChartSection>
+            ) : (
               <>
-                <Total
-                  name="Average weekly loss"
-                  value={actualKg !== null && trendDays >= 7 ? `${num((actualKg / trendDays) * 7, 2)} kg` : "Needs a week"}
-                  plan={`planned ${num(weeklyLossKg(planned), 2)} kg`}
-                />
-                <Total
-                  name="Projected goal date"
-                  value={
-                    projection.status === "ok"
-                      ? longDate(projection.date)
-                      : projection.status === "reached"
-                        ? "Goal reached"
-                        : projection.status === "not_losing"
-                          ? "No projection at the current pace"
-                          : "Not yet"
-                  }
-                />
+                <h2 className="title">Daily deficit</h2>
+                <p className="mt-1">This fills in after your first full day of logging.</p>
               </>
             )}
-          </div>
-          {WEIGHT_TRACKING && projection.status === "not_enough" && (
-            <p className="mt-4 text-sm text-soft">
-              The goal date needs weigh-ins spanning 14 days. So far they span {plural(projection.days, "day")}.
+            <p className="mt-2 text-sm text-soft">
+              {basedOn}. Left out: today, days with no meals, and days under half of maintenance.
             </p>
-          )}
-        </section>
+          </div>
+
+          <div className="space-y-5">
+            {!WEIGHT_TRACKING && counted >= ESTIMATE_DAYS && (
+              <section className="surface">
+                <h2 className="title">At your recent pace</h2>
+                {recent.pace ? (
+                  <>
+                    <p className="mt-1 text-sm text-soft">
+                      Estimated change from today if you keep eating about {num(recent.pace.calories)} kcal a day, your
+                      average over {recent.counted} full days in the last 28.
+                    </p>
+                    <div className="mt-1 -mb-3">
+                      <Total name="In 4 weeks" value={changeText(recent.pace.in4Weeks)} />
+                      <Total name="In 12 weeks" value={changeText(recent.pace.in12Weeks)} />
+                    </div>
+                    {isFastLoss(recent.pace.weeklyKg, startKg) && (
+                      <p className="mt-4">
+                        This is a fast pace. Check that your days are fully logged. If they are, consider eating a little
+                        more, and talk to a doctor before keeping it up.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <p className="mt-1">
+                    This needs {ESTIMATE_DAYS} full days of logging in the last 28. So far there{" "}
+                    {recent.counted === 1 ? "is" : "are"} {recent.counted}.
+                  </p>
+                )}
+              </section>
+            )}
+
+            <section className="surface">
+              <h2 className="sr-only">Totals</h2>
+              <div className="-my-3">
+                <Total
+                  name={surplus ? "Total surplus" : "Total deficit"}
+                  value={counted ? `${num(surplus ? -usable.totalDeficit : usable.totalDeficit)} kcal` : "–"}
+                />
+                <Total
+                  name={surplus ? "Average daily surplus" : "Average daily deficit"}
+                  value={counted ? num((surplus ? -usable.totalDeficit : usable.totalDeficit) / counted) : "–"}
+                  plan={`planned ${surplus ? "deficit " : ""}${num(planned)}`}
+                />
+                {WEIGHT_TRACKING && (
+                  <>
+                    <Total
+                      name="Average weekly loss"
+                      value={actualKg !== null && trendDays >= 7 ? `${num((actualKg / trendDays) * 7, 2)} kg` : "Needs a week"}
+                      plan={`planned ${num(weeklyLossKg(planned), 2)} kg`}
+                    />
+                    <Total
+                      name="Projected goal date"
+                      value={
+                        projection.status === "ok"
+                          ? longDate(projection.date)
+                          : projection.status === "reached"
+                            ? "Goal reached"
+                            : projection.status === "not_losing"
+                              ? "No projection at the current pace"
+                              : "Not yet"
+                      }
+                    />
+                  </>
+                )}
+              </div>
+              {WEIGHT_TRACKING && projection.status === "not_enough" && (
+                <p className="mt-4 text-sm text-soft">
+                  The goal date needs weigh-ins spanning 14 days. So far they span {plural(projection.days, "day")}.
+                </p>
+              )}
+            </section>
+          </div>
+        </div>
 
         {WEIGHT_TRACKING && (
           <section className="surface">
@@ -305,7 +310,7 @@ function EstimateHeadline({ kg, start, today }: { kg: number; start: string; tod
       <span className="display block text-4xl leading-none sm:text-5xl">
         {rounded === 0 ? "About the same" : `About ${kgText(rounded)} kg`}
       </span>
-      <span className="mt-2 block text-lg text-soft">
+      <span className="mt-2 block text-soft">
         estimated {rounded === 0 ? "weight" : rounded < 0 ? "loss" : "gain"} since {longDate(start)}
       </span>
     </h2>

@@ -79,78 +79,80 @@ export function LogBox({
 
   return (
     <div className="space-y-5">
-      <form onSubmit={analyze} className="surface">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <label htmlFor="meal-text" className="display text-2xl leading-tight">
-            What did you eat?
-          </label>
-          <fieldset
-            disabled={busy || reviewing}
-            className="w-full rounded-[0.875rem] bg-fill p-1 transition-opacity disabled:opacity-50 sm:w-56"
-          >
-            <legend className="sr-only">Day you ate it</legend>
-            <Segments active={DAYS.indexOf(day)} count={DAYS.length} highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]">
-              {DAYS.map((name) => (
-                <label
-                  key={name}
-                  className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium has-checked:font-semibold has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-                >
-                  <input
-                    type="radio"
-                    name="meal-day"
-                    className="sr-only"
-                    checked={day === name}
-                    onChange={() => setDay(name)}
-                  />
-                  {name}
-                </label>
-              ))}
-            </Segments>
-          </fieldset>
-        </div>
-        <textarea
-          id="meal-text"
-          className="field block h-auto min-h-24 resize-y px-4 py-3 text-lg leading-snug"
-          rows={3}
-          maxLength={MAX_MEAL_TEXT}
-          placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"
-          value={text}
-          readOnly={busy || reviewing}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) analyze(event);
-          }}
-        />
-        {!reviewing && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button type="submit" disabled={busy || !text.trim()}>
-              {busy ? "Working it out…" : problem ? "Try again" : "Work it out"}
-            </Button>
-            <p role="status" className="text-sm text-soft">
-              {busy ? (
-                "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."
-              ) : savedOn && savedOn !== viewedDate ? (
-                <SavedElsewhere date={savedOn} today={today} />
-              ) : savedOn ? (
-                "Saved"
-              ) : (
-                <span className="hidden items-center gap-1 sm:flex">
-                  <kbd className="keycap">Cmd or Ctrl</kbd>
-                  <kbd className="keycap">Enter</kbd>
-                </span>
-              )}
-            </p>
+      <div className="surface">
+        <form onSubmit={analyze}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <label htmlFor="meal-text" className="display text-2xl leading-tight">
+              What did you eat?
+            </label>
+            <fieldset
+              disabled={busy || reviewing}
+              className="w-full rounded-[0.875rem] bg-fill p-1 transition-opacity disabled:opacity-50 sm:w-56"
+            >
+              <legend className="sr-only">Day you ate it</legend>
+              <Segments active={DAYS.indexOf(day)} count={DAYS.length} highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]">
+                {DAYS.map((name) => (
+                  <label
+                    key={name}
+                    className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium has-checked:font-semibold has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                  >
+                    <input
+                      type="radio"
+                      name="meal-day"
+                      className="sr-only"
+                      checked={day === name}
+                      onChange={() => setDay(name)}
+                    />
+                    {name}
+                  </label>
+                ))}
+              </Segments>
+            </fieldset>
           </div>
+          <textarea
+            id="meal-text"
+            className="field block h-auto min-h-24 resize-y px-4 py-3 text-lg leading-snug"
+            rows={3}
+            maxLength={MAX_MEAL_TEXT}
+            placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"
+            value={text}
+            readOnly={busy || reviewing}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) analyze(event);
+            }}
+          />
+          {!reviewing && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button type="submit" disabled={busy || !text.trim()}>
+                {busy ? "Working it out…" : problem ? "Try again" : "Work it out"}
+              </Button>
+              <p role="status" className="text-sm text-soft">
+                {busy ? (
+                  "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."
+                ) : savedOn && savedOn !== viewedDate ? (
+                  <SavedElsewhere date={savedOn} today={today} />
+                ) : savedOn ? (
+                  "Saved"
+                ) : (
+                  <span className="hidden items-center gap-1 sm:flex">
+                    <kbd className="keycap">Cmd or Ctrl</kbd>
+                    <kbd className="keycap">Enter</kbd>
+                  </span>
+                )}
+              </p>
+            </div>
+          )}
+          <div className="has-[p]:mt-3 [&>*]:mb-0">
+            <Problem>{problem}</Problem>
+          </div>
+        </form>
+        {!busy && !reviewing && (
+          <Suspense fallback={null}>
+            <RecentMeals recent={recent} onPick={logAgain} />
+          </Suspense>
         )}
-        <div className="has-[p]:mt-3 [&>*]:mb-0">
-          <Problem>{problem}</Problem>
-        </div>
-      </form>
-      {!busy && !reviewing && (
-        <Suspense fallback={null}>
-          <RecentMeals recent={recent} onPick={logAgain} />
-        </Suspense>
-      )}
+      </div>
       {drafts.map((draft) => (
         <MealEditor
           key={draft.id}
@@ -178,13 +180,14 @@ function RecentMeals({ recent, onPick }: { recent: Promise<RecentMeal[]>; onPick
   const meals = use(recent);
   if (meals.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="surface">
-      <h2 id={id} className="title mb-3">
+    <section aria-labelledby={id} className="mt-5 border-t pt-4">
+      <h2 id={id} className="mb-3 text-sm font-medium text-soft">
         Log a recent meal
       </h2>
-      <ul className="flex flex-wrap gap-2">
+      {/* One row to swipe on phones, so the day's numbers stay close to the top. */}
+      <ul className="flex gap-2 max-sm:-mx-5 max-sm:-my-1 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-1 max-sm:[scrollbar-width:none] sm:flex-wrap">
         {meals.map((meal, i) => (
-          <li key={i} className="max-w-full">
+          <li key={i} className="max-w-full max-sm:max-w-72 max-sm:shrink-0">
             <Button size="sm" variant="outline" className="max-w-full gap-2" onClick={() => onPick(meal)}>
               <span className="truncate">{meal.title}</span>
               <span className="font-normal text-soft">{num(meal.calories)} kcal</span>
