@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Key, MacroBars, type ChartDay } from "@/components/charts";
+import { Seen } from "@/components/seen";
 import { Segments } from "@/components/segments";
 
 const RANGES = [7, 30, 90];
@@ -12,12 +13,12 @@ export function MacroHistory({ data }: { data: ChartDay[] }) {
   const hasData = shown.some((day) => day.protein_g !== undefined);
 
   return (
-    <section className="surface" aria-labelledby="macro-history">
+    <section aria-labelledby="macro-history">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h2 id="macro-history" className="title">
           Calories from each macro
         </h2>
-        <div role="group" aria-label="Range" className="w-full rounded-[0.875rem] bg-fill p-1 sm:w-72">
+        <div role="group" aria-label="Range" className="w-full rounded-full bg-fill p-1 sm:w-72">
           <Segments
             active={RANGES.indexOf(range)}
             count={RANGES.length}
@@ -44,7 +45,9 @@ export function MacroHistory({ data }: { data: ChartDay[] }) {
             <Key mark="bg-carbs">Carbs</Key>
             <Key mark="bg-fat">Fat</Key>
           </div>
-          <MacroBars data={shown} />
+          <Seen key={range}>
+            <MacroBars data={shown} height={280} />
+          </Seen>
           <p className="mt-3 text-sm text-soft">Today is lighter because it isn&apos;t finished</p>
         </>
       ) : (

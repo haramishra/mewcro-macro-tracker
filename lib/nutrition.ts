@@ -158,8 +158,6 @@ export function averageByMealType(meals: (DayMeal & { meal_type: MealType })[]) 
 }
 
 export const caloriesMet = (eaten: number, target: number) => Math.abs(eaten - target) <= 0.1 * target;
-/** Over the target by more than the margin `caloriesMet` allows. */
-export const wellOver = (eaten: number, target: number) => eaten > target && !caloriesMet(eaten, target);
 
 const MIN_DAYS_TO_COMPARE = 3;
 const COMPARED = ["calories", "protein_g", "carbs_g", "fat_g", "fiber_g"] as const;

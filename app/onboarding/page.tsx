@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Set up your plan" };
 
 export default function OnboardingPage() {
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-8">
+    <main className="mx-auto w-full max-w-2xl px-4 py-6 sm:py-16">
       <Suspense fallback={<Loading />}>
         <Onboarding />
       </Suspense>

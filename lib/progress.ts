@@ -113,20 +113,22 @@ export function roundChange(kg: number, step: 0.1 | 0.5): number {
 /** Monday of the week `date` is in. 5 January 1970 was a Monday. */
 export const mondayOf = (date: string) => addDays(date, -(daysBetween("1970-01-05", date) % 7));
 
-/** Calories over (positive) or under the target, from Monday to yesterday. */
-export function weekSoFar(input: { byDay: Calories; maintenance: number; target: number; today: string }) {
-  const { days, totalDays } = usableDays({ ...input, from: mondayOf(input.today) });
+/** Calories over (positive) or under the target, from Monday, or `from`, to the day before `today`. */
+export function weekSoFar(input: { byDay: Calories; maintenance: number; target: number; today: string; from?: string }) {
+  const { days, totalDays, totalDeficit } = usableDays({ ...input, from: input.from ?? mondayOf(input.today) });
   return {
+    days,
+    totalDeficit,
     balance: days.reduce((sum, d) => sum + d.calories - input.target, 0),
     counted: days.length,
     elapsed: totalDays,
   };
 }
 
-export function weekSummary(balance: number, counted: number): string {
-  if (counted === 0) return "No full days logged so far this week";
-  if (Math.abs(balance) <= 50) return "On target so far this week";
-  return `${num(Math.abs(balance))} kcal ${balance > 0 ? "over" : "under"} target so far this week`;
+export function weekSummary(balance: number, counted: number, when = "so far this week"): string {
+  if (counted === 0) return `No full days logged ${when}`;
+  if (Math.abs(balance) <= 50) return `On target ${when}`;
+  return `${num(Math.abs(balance))} kcal ${balance > 0 ? "over" : "under"} target ${when}`;
 }
 
 /** 0 to 100. */

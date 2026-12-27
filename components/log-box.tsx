@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, use, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { Suspense, use, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { analyzeMeal, deleteMeal, saveMeal } from "@/app/actions";
 import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
@@ -14,6 +15,9 @@ import { Segments } from "./segments";
 import { Button } from "./ui/button";
 
 const DAYS = ["Today", "Yesterday"] as const;
+
+/** Where meals waiting for review go, under the day's picture. The box itself is too narrow for them. */
+export const REVIEW_ID = "meals-to-review";
 
 type Draft = { id: number; meal: MealInput; again?: boolean };
 
@@ -40,6 +44,16 @@ export function LogBox({
   const foods = useFoodIndex(known);
 
   const reviewing = drafts.length > 0;
+  const review = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!reviewing) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    review.current?.scrollIntoView({
+      block: "start",
+      behavior: still ? "auto" : "smooth",
+    });
+    review.current?.focus({ preventScroll: true });
+  }, [reviewing]);
   // Null when it takes AI to understand the text.
   const quick = useMemo(() => {
     if (!foods || !text.trim()) return null;
@@ -104,7 +118,10 @@ export function LogBox({
       if (result.ok) {
         const yesterday = addDays(todayIso(), -1);
         setDrafts(
-          result.drafts.map((meal, id) => ({ id, meal: day === "Yesterday" ? { ...meal, eaten_on: yesterday } : meal }))
+          result.drafts.map((meal, id) => ({
+            id,
+            meal: day === "Yesterday" ? { ...meal, eaten_on: yesterday } : meal,
+          }))
         );
         setReviewCount(result.drafts.length);
       } else setProblem(result.error);
@@ -116,7 +133,13 @@ export function LogBox({
 
   function logAgain(meal: RecentMeal) {
     clearStatus();
-    setDrafts([{ id: 0, meal: mealAgain(meal, day === "Yesterday" ? addDays(today, -1) : today), again: true }]);
+    setDrafts([
+      {
+        id: 0,
+        meal: mealAgain(meal, day === "Yesterday" ? addDays(today, -1) : today),
+        again: true,
+      },
+    ]);
   }
 
   const removeDraft = (id: number) => setDrafts((current) => current.filter((draft) => draft.id !== id));
@@ -134,8 +157,8 @@ export function LogBox({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="surface">
+    <>
+      <div className="rounded-[1.75rem] bg-card p-5 sm:p-6 lg:shadow-[0_24px_60px_-24px_oklch(0.25_0.08_27/0.45)]">
         <form onSubmit={submit}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <label htmlFor="meal-text" className="display text-2xl leading-tight">
@@ -143,14 +166,18 @@ export function LogBox({
             </label>
             <fieldset
               disabled={busy || reviewing}
-              className="w-full rounded-[0.875rem] bg-fill p-1 transition-opacity disabled:opacity-50 sm:w-56"
+              className="w-full rounded-full bg-fill p-1 transition-opacity disabled:opacity-50 sm:w-52"
             >
               <legend className="sr-only">Day you ate it</legend>
-              <Segments active={DAYS.indexOf(day)} count={DAYS.length} highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]">
+              <Segments
+                active={DAYS.indexOf(day)}
+                count={DAYS.length}
+                highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]"
+              >
                 {DAYS.map((name) => (
                   <label
                     key={name}
-                    className="relative rounded-control py-1.5 text-center text-[0.9375rem] font-medium text-soft transition-colors duration-150 hover:text-ink has-checked:font-semibold has-checked:text-ink has-disabled:hover:text-soft has-checked:has-disabled:hover:text-ink has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                    className="relative rounded-full py-1.5 text-center text-[0.9375rem] font-medium text-soft transition-colors duration-150 hover:text-ink has-checked:font-semibold has-checked:text-ink has-disabled:hover:text-soft has-checked:has-disabled:hover:text-ink has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                   >
                     <input
                       type="radio"
@@ -167,7 +194,7 @@ export function LogBox({
           </div>
           <textarea
             id="meal-text"
-            className="field block h-auto min-h-24 resize-y px-4 py-3 text-lg leading-snug read-only:resize-none read-only:text-soft read-only:hover:border-input"
+            className="field block h-auto min-h-24 resize-y rounded-2xl px-4 py-3 text-lg leading-snug read-only:resize-none read-only:text-soft read-only:hover:border-input"
             rows={3}
             maxLength={MAX_MEAL_TEXT}
             placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"
@@ -243,25 +270,31 @@ export function LogBox({
           </Suspense>
         )}
       </div>
-      {drafts.map((draft) => (
-        <MealEditor
-          key={draft.id}
-          className="surface motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-97 motion-safe:slide-in-from-top-3 origin-top duration-350 ease-fluid"
-          meal={draft.meal}
-          today={today}
-          heading={
-            draft.again
-              ? "Log again"
-              : reviewCount > 1
-                ? `Meal ${draft.id + 1} of ${reviewCount}. Review and save each one.`
-                : "Review before saving"
-          }
-          discardLabel={draft.again ? "Cancel" : "Discard"}
-          onSave={(edited) => save(draft, edited)}
-          onDiscard={() => removeDraft(draft.id)}
-        />
-      ))}
-    </div>
+      {reviewing &&
+        createPortal(
+          <div ref={review} tabIndex={-1} className="wrap scroll-mt-24 space-y-5 pt-8 outline-none">
+            {drafts.map((draft) => (
+              <MealEditor
+                key={draft.id}
+                className="surface motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-97 motion-safe:slide-in-from-top-3 origin-top duration-350 ease-fluid"
+                meal={draft.meal}
+                today={today}
+                heading={
+                  draft.again
+                    ? "Log again"
+                    : reviewCount > 1
+                      ? `Meal ${draft.id + 1} of ${reviewCount}. Review and save each one.`
+                      : "Review before saving"
+                }
+                discardLabel={draft.again ? "Cancel" : "Discard"}
+                onSave={(edited) => save(draft, edited)}
+                onDiscard={() => removeDraft(draft.id)}
+              />
+            ))}
+          </div>,
+          document.getElementById(REVIEW_ID)!
+        )}
+    </>
   );
 }
 
@@ -285,13 +318,14 @@ function useFoodIndex(known: Promise<KnownFood[]>): FoodIndex | null {
 function QuickPreview({ meal, today }: { meal: MealInput; today: string }) {
   const totals = sumTotals(meal.items);
   return (
-    <div className="mt-3 rounded-xl bg-fill px-4">
+    <div className="mt-3 rounded-2xl bg-fill px-4">
       <ul>
         {meal.items.map((item, i) => (
           <li key={i} className="border-b py-2.5">
             <div className="flex items-baseline justify-between gap-4">
               <span className="min-w-0 break-words">
-                <span className="font-medium">{item.name}</span> <span className="text-sm text-soft">{item.quantity}</span>
+                <span className="font-medium">{item.name}</span>{" "}
+                <span className="text-sm text-soft">{item.quantity}</span>
               </span>
               <span className="shrink-0">{num(item.calories)} kcal</span>
             </div>
@@ -301,8 +335,8 @@ function QuickPreview({ meal, today }: { meal: MealInput; today: string }) {
       </ul>
       <p className="py-2.5 text-sm text-soft">
         <span className="capitalize">{meal.meal_type}</span>
-        {meal.eaten_on !== today && `, ${shortDate(meal.eaten_on)}`}. Protein {num(totals.protein_g)} g, carbs {num(totals.carbs_g)} g, fat{" "}
-        {num(totals.fat_g)} g
+        {meal.eaten_on !== today && `, ${shortDate(meal.eaten_on)}`}. Protein {num(totals.protein_g)} g, carbs{" "}
+        {num(totals.carbs_g)} g, fat {num(totals.fat_g)} g
       </p>
     </div>
   );

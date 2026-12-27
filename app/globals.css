@@ -8,11 +8,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* The platform's own font: San Francisco on Apple devices, with optical sizing built in. */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Archivo, set in app/layout.tsx. */
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
   --font-heading: var(--font-sans);
   /* Buttons, inputs and the sliding highlight. */
-  --radius-control: 0.625rem;
+  --radius-control: 0.75rem;
   /* Settles like a critically damped spring: fast start, no overshoot. */
   --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -43,7 +43,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
-  --color-bar: var(--bar);
+  --color-food: var(--food);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-popover: var(--popover);
@@ -62,14 +62,14 @@
   /* Controls inside a card. Grey, so white is never stacked on white. */
   --fill: oklch(0.45 0.015 60 / 0.07);
   --fill-strong: oklch(0.45 0.015 60 / 0.14);
-  /* Chilli red: the calorie ring, the weight trend and days that need a look. */
+  /* Chilli red means calorie deficit, on every page. Beyond that, only the logo wears it. */
   --primary: oklch(0.55 0.19 27);
   --primary-foreground: oklch(0.985 0 0);
-  /* Buttons. A deeper red, so white text on it stays readable. */
-  --action: oklch(0.5 0.18 27);
-  --action-hover: oklch(0.45 0.165 27);
-  /* Chart bars with nothing special about them. */
-  --bar: oklch(0.74 0.007 75);
+  /* Buttons are ink, so red is left for the deficit. */
+  --action: oklch(0.22 0.008 50);
+  --action-hover: oklch(0.34 0.01 50);
+  /* Calories eaten, in charts. */
+  --food: oklch(0.86 0.006 65);
   --secondary: var(--fill);
   --secondary-foreground: var(--foreground);
   --muted: var(--fill);
@@ -89,14 +89,16 @@
   --radius: 0.75rem;
 }
 
+@property --level {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
 @media (prefers-contrast: more) {
   :root {
     --muted-foreground: oklch(0.35 0.012 50);
     --border: oklch(0.3 0.015 50 / 0.6);
-  }
-  .lead {
-    --muted-foreground: oklch(0.88 0.006 60);
-    --border: oklch(1 0 0 / 0.6);
   }
 }
 
@@ -108,6 +110,8 @@
     @apply bg-page font-sans text-ink;
     color-scheme: light;
     font-variant-numeric: tabular-nums;
+    /* Archivo's space is narrow next to its wide figures. */
+    word-spacing: 0.06em;
     interpolate-size: allow-keywords;
   }
   /* Browsers default to 700, which is heavier than anything else here. */
@@ -180,43 +184,24 @@
 }
 
 @layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[86rem] px-5 sm:px-8 lg:px-12;
+  }
   /* Page titles and the biggest numbers. Large type needs tighter tracking. */
   .display {
     @apply font-semibold;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.04em;
   }
   .title {
-    @apply text-lg leading-snug font-semibold;
-    letter-spacing: -0.015em;
+    @apply text-2xl leading-tight font-semibold;
+    letter-spacing: -0.025em;
   }
   .surface {
-    @apply rounded-[1.25rem] bg-card p-5 sm:p-6;
-    box-shadow:
-      0 0 0 1px oklch(0.3 0.015 50 / 0.06),
-      0 1px 2px oklch(0.2 0.01 50 / 0.04),
-      0 10px 24px -16px oklch(0.2 0.01 50 / 0.12);
-  }
-  /* The one dark card on a page, for the number the page is about. Everything inside picks up these colors. */
-  .lead {
-    --foreground: oklch(0.965 0.004 60);
-    --muted-foreground: oklch(0.74 0.01 60);
-    --card: oklch(0.235 0.008 50);
-    --popover: oklch(0.31 0.01 50);
-    --fill: oklch(1 0 0 / 0.07);
-    --fill-strong: oklch(1 0 0 / 0.14);
-    --border: oklch(1 0 0 / 0.12);
-    --primary: oklch(0.61 0.18 27);
-    --protein: oklch(0.67 0.105 224);
-    --carbs: oklch(0.745 0.14 76);
-    --fat: oklch(0.66 0.13 335);
-    --fiber: oklch(0.7 0.12 150);
-    @apply rounded-[1.25rem] bg-card p-5 text-ink sm:p-6;
-    color-scheme: dark;
-    box-shadow: 0 16px 32px -20px oklch(0.2 0.01 50 / 0.5);
+    @apply rounded-3xl bg-card p-5 sm:p-7;
   }
   /* One choice in a Segments row. Quiet until it is pointed at or picked. */
   .segment {
-    @apply relative rounded-control text-center font-medium text-soft transition-[scale,opacity,color] duration-150 hover:text-ink active:scale-95 active:opacity-70 aria-pressed:font-semibold aria-pressed:text-ink motion-reduce:active:scale-100;
+    @apply relative rounded-full text-center font-medium text-soft transition-[scale,opacity,color] duration-150 hover:text-ink active:scale-95 active:opacity-70 aria-pressed:font-semibold aria-pressed:text-ink motion-reduce:active:scale-100;
     &[aria-current] {
       @apply font-semibold text-ink;
     }
@@ -226,5 +211,122 @@
   }
   .field {
     @apply h-11 w-full min-w-0 rounded-control border border-input bg-fill px-3 text-base text-ink transition-colors duration-150 placeholder:text-soft hover:border-ink/25 aria-invalid:border-destructive contrast-more:border-ink;
+  }
+}
+
+/* The surface of the food in <Level>. CSS pours it in, then the component takes over. */
+.level-sheet {
+  clip-path: inset(calc((1 - var(--level)) * 100%) 0 0 0);
+  animation: pour 1400ms var(--ease-fluid) both;
+}
+@keyframes pour {
+  from {
+    --level: 0;
+  }
+}
+
+/* Entrances. Each one moves the thing the number is about, from where it is measured. */
+.rise {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: rise 700ms var(--ease-fluid) both;
+}
+.sink {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: rise 700ms var(--ease-fluid) both;
+}
+.stretch {
+  animation: stretch 800ms var(--ease-fluid) both;
+}
+.drop {
+  animation: drop 520ms var(--ease-fluid) both;
+}
+.trace path.recharts-curve {
+  stroke-dasharray: 1;
+  animation: trace 1400ms var(--ease-fluid) both;
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes stretch {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes drop {
+  from {
+    transform: translateY(-3rem);
+    opacity: 0;
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (scripting: enabled) {
+  .on-seen:not([data-seen]) :is(.rise, .sink, .stretch, .drop, .trace path) {
+    animation-play-state: paused;
+  }
+}
+.on-seen[data-done] :is(.rise, .sink, .stretch, .drop, .trace path) {
+  animation: none;
+}
+
+/* Moving between screens. The navigation stays where it is. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(site-header),
+::view-transition-group(site-nav) {
+  animation: none;
+  z-index: 10;
+}
+::view-transition-old(site-header),
+::view-transition-old(site-nav) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(site-nav) {
+  animation: none;
+}
+::view-transition-old(.screen) {
+  animation: leave 140ms ease-in both;
+}
+::view-transition-new(.screen) {
+  animation: arrive 420ms var(--ease-fluid) 80ms both;
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-sheet,
+  .rise,
+  .sink,
+  .stretch,
+  .drop,
+  .trace path.recharts-curve {
+    animation: none;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

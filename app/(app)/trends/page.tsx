@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { ChartSection, DailyBars, Key, MacroBars, type ChartDay } from "@/components/charts";
+import { ChartSection, DailyBars, GapBars, Key, MacroBars, type ChartDay } from "@/components/charts";
 import { Loading } from "@/components/loading";
+import { Page } from "@/components/page";
+import { Seen } from "@/components/seen";
 import { Segments } from "@/components/segments";
 import { getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, shortDate, todayIso } from "@/lib/dates";
 import { WEIGHT_TRACKING } from "@/lib/features";
 import { num, plural, signed } from "@/lib/format";
-import { averageByMealType, averageDays, groupByDay, wellOver, weeklyReport } from "@/lib/nutrition";
+import { averageByMealType, averageDays, groupByDay, weeklyReport } from "@/lib/nutrition";
 import { calorieTarget } from "@/lib/plan";
+import { usableDays } from "@/lib/progress";
 import type { Profile } from "@/lib/schemas";
 
 export const metadata: Metadata = { title: "Trends" };
@@ -18,24 +21,28 @@ const RANGES = [7, 30, 90];
 
 export default function TrendsPage({ searchParams }: PageProps<"/trends">) {
   return (
-    <Suspense
-      fallback={
-        <>
-          <Heading />
-          <Loading />
-        </>
-      }
-    >
-      <Trends searchParams={searchParams} />
-    </Suspense>
+    <Page>
+      <div className="wrap pt-6 sm:pt-10">
+        <Suspense
+          fallback={
+            <>
+              <Heading />
+              <Loading />
+            </>
+          }
+        >
+          <Trends searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </Page>
   );
 }
 
 function Heading({ range }: { range?: number }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <h1 className="display text-4xl leading-none sm:text-5xl">Trends</h1>
-      <nav aria-label="Range" className="w-full rounded-[0.875rem] bg-fill p-1 sm:w-80">
+    <div className="mb-10 flex flex-wrap items-center justify-between gap-4">
+      <h1 className="display text-5xl leading-none sm:text-7xl">Trends</h1>
+      <nav aria-label="Range" className="w-full rounded-full bg-fill p-1 sm:w-80">
         <Segments active={RANGES.indexOf(range ?? -1)} count={RANGES.length} highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]">
           {RANGES.map((days) => (
             <Link
@@ -71,7 +78,9 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
   const data: ChartDay[] = [...dates, today].map((date) => ({ date, isToday: date === today, ...byDay.get(date) }));
   const hasData = data.some((day) => day.calories !== undefined);
   const target = calorieTarget(profile);
-  const anyOver = data.some((day) => wellOver(day.calories ?? 0, target));
+  const maintenance = profile.maintenance_calories;
+  const usable = usableDays({ byDay, maintenance, from: dates[0], today });
+  const deficit = usable.days.length > 0 ? usable.totalDeficit / usable.days.length : null;
   const byType = averageByMealType(meals.filter((meal) => meal.eaten_on >= dates[0] && meal.eaten_on < today));
   const largest = Math.max(...byType.map((type) => type.calories));
   const report = weeklyReport({ meals, weighIns, profile, today });
@@ -79,20 +88,26 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
   return (
     <>
       <Heading range={range} />
-      <div className="space-y-5">
-        <section className="lead">
+      <div className="space-y-20 lg:space-y-28">
+        <section>
           <h2 className="sr-only">Daily averages</h2>
-          <dl className="grid grid-cols-4 items-end gap-x-3 gap-y-5 sm:gap-x-6 lg:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]">
-            <Summary lead name="Calories a day" value={average ? num(average.calories) : "–"} />
-            <Summary name="Protein" color="bg-protein" value={average ? `${num(average.protein_g)} g` : "–"} />
-            <Summary name="Carbs" color="bg-carbs" value={average ? `${num(average.carbs_g)} g` : "–"} />
-            <Summary name="Fat" color="bg-fat" value={average ? `${num(average.fat_g)} g` : "–"} />
-            <Summary name="Fiber" color="bg-fiber" value={average ? `${num(average.fiber_g)} g` : "–"} />
-            {/* Beside the calories until everything fits on one line. */}
-            <Summary name="Days logged" className="max-lg:order-first max-lg:col-span-2" value={`${days} of ${range}`} />
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.4fr)_minmax(0,1fr)]">
+            <Summary
+              lead
+              name={`kcal ${deficit !== null && deficit < 0 ? "surplus" : "deficit"} a day`}
+              value={deficit === null ? "–" : num(Math.abs(deficit))}
+            />
+            <Summary lead name="kcal eaten a day" value={average ? num(average.calories) : "–"} />
+            <div className="col-span-2 grid grid-cols-4 gap-x-3 gap-y-6 self-end lg:col-span-1 lg:grid-cols-2">
+              <Summary name="Protein" color="bg-protein" value={average ? `${num(average.protein_g)} g` : "–"} />
+              <Summary name="Carbs" color="bg-carbs" value={average ? `${num(average.carbs_g)} g` : "–"} />
+              <Summary name="Fat" color="bg-fat" value={average ? `${num(average.fat_g)} g` : "–"} />
+              <Summary name="Fiber" color="bg-fiber" value={average ? `${num(average.fiber_g)} g` : "–"} />
+            </div>
           </dl>
-          <p className="mt-5 border-t pt-4 text-sm text-soft">
-            Averages use logged days only, and leave out today because it isn&apos;t finished
+          <p className="mt-6 max-w-3xl text-soft">
+            Averages over {days} logged {days === 1 ? "day" : "days"} of {range}, without today because it isn&apos;t
+            finished. The deficit counts the {usable.days.length} with at least half of maintenance logged.
           </p>
         </section>
 
@@ -100,15 +115,20 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
           <>
             <Block>
               <ChartSection
-                title="Calories per day"
+                title="Eaten and deficit, kcal"
                 keys={
                   <>
-                    {anyOver && <Key mark="bg-primary">More than 10% over</Key>}
+                    <Key mark="bg-primary">Deficit</Key>
+                    <Key mark="bg-food">Eaten</Key>
+                    {data.some((day) => (day.calories ?? 0) > maintenance) && <Key mark="bg-ink">Surplus</Key>}
                     <Key mark="line">Target {num(target)}</Key>
                   </>
                 }
               >
-                <DailyBars data={data} nutrient="calories" name="Calories" unit="kcal" target={target} height={260} />
+                <GapBars data={data} maintenance={maintenance} target={target} />
+                <p className="mt-4 text-soft">
+                  Full bars reach your maintenance of {num(maintenance)}. Lighter days aren&apos;t finished or don&apos;t count.
+                </p>
               </ChartSection>
             </Block>
             <Block>
@@ -126,15 +146,15 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
               </ChartSection>
             </Block>
             <Block>
-              <div className="grid gap-6 md:grid-cols-2">
+              <div className="grid gap-x-16 gap-y-20 md:grid-cols-2">
                 <ChartSection
                   title="Protein per day, g"
                   keys={<Key mark="line">Target {num(profile.protein_g)}</Key>}
                 >
-                  <DailyBars data={data} nutrient="protein_g" name="Protein" unit="g" target={profile.protein_g} height={170} />
+                  <DailyBars data={data} nutrient="protein_g" name="Protein" target={profile.protein_g} height={200} />
                 </ChartSection>
                 <ChartSection title="Fiber per day, g" keys={<Key mark="line">Target {num(profile.fiber_g)}</Key>}>
-                  <DailyBars data={data} nutrient="fiber_g" name="Fiber" unit="g" target={profile.fiber_g} height={170} />
+                  <DailyBars data={data} nutrient="fiber_g" name="Fiber" target={profile.fiber_g} height={200} />
                 </ChartSection>
               </div>
             </Block>
@@ -155,10 +175,10 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
                   <dd className="flex items-center gap-2">
                     <span
                       aria-hidden
-                      className={`h-2.5 min-w-1 rounded-full ${calories === largest ? "bg-ink" : "bg-bar"}`}
+                      className={`stretch h-8 min-w-1 origin-left rounded-md ${calories === largest ? "bg-ink" : "bg-food"}`}
                       style={{ width: `calc((100% - 3.5rem) * ${largest ? calories / largest : 0})` }}
                     />
-                    <strong>{num(calories)}</strong>
+                    <strong className="text-lg">{num(calories)}</strong>
                   </dd>
                 </div>
               ))}
@@ -173,16 +193,13 @@ async function Trends({ searchParams }: Pick<PageProps<"/trends">, "searchParams
   );
 }
 
-const Block = ({ children }: { children: ReactNode }) => (
-  <div className="surface">{children}</div>
-);
+const Block = ({ children }: { children: ReactNode }) => <Seen>{children}</Seen>;
 
 function Summary({
   name,
   value,
   color,
   lead,
-  className = "",
 }: {
   name: string;
   value: string;
@@ -190,15 +207,16 @@ function Summary({
   color?: string;
   /** The number the page is about. */
   lead?: boolean;
-  className?: string;
 }) {
   return (
-    <div className={lead ? "max-lg:order-first max-lg:col-span-2" : className}>
-      <dt className="flex items-center gap-1.5 text-sm text-soft">
+    <div className="flex flex-col-reverse justify-end">
+      <dt className={`flex items-center gap-1.5 ${lead ? "mt-3 text-base sm:text-xl" : "mt-0.5 text-sm text-soft"}`}>
         {color && <span aria-hidden className={`size-2 rounded-full ${color}`} />}
         {name}
       </dt>
-      <dd className={`display whitespace-nowrap ${lead ? "mt-1 text-5xl leading-none" : "text-xl leading-tight sm:text-2xl"}`}>
+      <dd
+        className={`display whitespace-nowrap ${lead ? "text-[min(4.5rem,17vw)] leading-[0.85] sm:text-8xl sm:leading-[0.85] lg:text-9xl lg:leading-[0.85]" : "text-xl leading-tight sm:text-3xl"}`}
+      >
         {value}
       </dd>
     </div>
@@ -217,8 +235,8 @@ function WeeklyReport({ report, profile }: { report: ReturnType<typeof weeklyRep
   const { daysLogged, daysBefore, highest, lowest } = report;
   const cell = "border-t py-3 text-right";
   return (
-    <section className="surface">
-      <h2 className="display text-2xl leading-tight">Weekly report</h2>
+    <section className="surface sm:p-10">
+      <h2 className="title">Weekly report</h2>
       <p className="mt-1 text-soft">
         {shortDate(report.from)} to {shortDate(report.to)}, against the 7 days before
       </p>

@@ -1,9 +1,7 @@
-"use client";
-
-import { useEffect, useState, type ReactNode } from "react";
-import { longDate, formatDate } from "@/lib/dates";
-import { leftOrOver, num, plural } from "@/lib/format";
-import { macroCalories, NUTRIENTS, type Totals } from "@/lib/nutrition";
+import type { ReactNode } from "react";
+import { longDate } from "@/lib/dates";
+import { leftOrOver, num } from "@/lib/format";
+import { macroCalories, type Totals } from "@/lib/nutrition";
 import { calorieTarget } from "@/lib/plan";
 import type { Profile } from "@/lib/schemas";
 import { SaveDayImage } from "./save-day-image";
@@ -11,8 +9,8 @@ import { SaveDayImage } from "./save-day-image";
 export function Bar({ value, target, className = "bg-primary" }: { value: number; target: number; className?: string }) {
   const width = target > 0 ? Math.min(100, (value / target) * 100) : 0;
   return (
-    <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-fill-strong">
-      <div className={`h-full rounded-full ${className}`} style={{ width: `${width}%` }} />
+    <div aria-hidden className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-fill-strong">
+      <div className={`h-full rounded-full transition-[width] duration-700 ease-fluid motion-reduce:transition-none ${className}`} style={{ width: `${width}%` }} />
     </div>
   );
 }
@@ -56,7 +54,7 @@ export function MacroShare({ totals }: { totals: Pick<Totals, "protein_g" | "car
   return (
     <div>
       <p className="text-sm font-medium">Where the calories come from</p>
-      <div aria-hidden className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full">
+      <div aria-hidden className="mt-3 flex h-2.5 gap-0.5 overflow-hidden rounded-full">
         {sum > 0 ? (
           parts.map((p) => <div key={p.name} className={p.color} style={{ width: `${(p.value / sum) * 100}%` }} />)
         ) : (
@@ -76,45 +74,15 @@ export function MacroShare({ totals }: { totals: Pick<Totals, "protein_g" | "car
   );
 }
 
-const DURATION_MS = 500;
+const MACROS = [
+  { name: "Protein", key: "protein_g", color: "bg-protein" },
+  { name: "Carbs", key: "carbs_g", color: "bg-carbs" },
+  { name: "Fat", key: "fat_g", color: "bg-fat" },
+  { name: "Fiber", key: "fiber_g", color: "bg-fiber" },
+] as const;
 
-/**
- * Counts up to new totals after a meal is saved. A deleted meal (fewer meals)
- * and a different day (the label remounts) change at once.
- */
-function useCountUp(totals: Totals, mealCount: number): Totals {
-  const id = NUTRIENTS.map((key) => totals[key]).join();
-  const [seen, setSeen] = useState({ id, totals, mealCount });
-  const [from, setFrom] = useState<Totals | null>(null);
-  const [progress, setProgress] = useState(0);
-
-  if (seen.id !== id) {
-    setSeen({ id, totals, mealCount });
-    setFrom(mealCount >= seen.mealCount ? seen.totals : null);
-    setProgress(0);
-  }
-
-  useEffect(() => {
-    if (!from) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let start: number | null = null;
-    let frame = requestAnimationFrame(function step(time) {
-      start ??= time;
-      const t = still ? 1 : Math.min(1, (time - start) / DURATION_MS);
-      if (t === 1) return setFrom(null);
-      setProgress(1 - (1 - t) ** 3);
-      frame = requestAnimationFrame(step);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [from]);
-
-  if (!from) return totals;
-  return Object.fromEntries(
-    NUTRIENTS.map((key) => [key, from[key] + (totals[key] - from[key]) * progress])
-  ) as Totals;
-}
-
-export function NutritionLabel({
+/** A day's macros against their targets, and the rest of what a nutrition label lists. */
+export function MacroPanel({
   date,
   isToday,
   totals,
@@ -127,98 +95,45 @@ export function NutritionLabel({
   mealCount: number;
   profile: Profile;
 }) {
-  const shown = useCountUp(totals, mealCount);
-  const target = calorieTarget(profile);
-  const calories = Math.round(shown.calories);
-  const deficit = profile.maintenance_calories - calories;
-
-  const macro = (value: number, goal: number, color: string) => ({
-    amount: `${num(value)} g`,
-    detail: (
-      <>
-        <span className="text-soft">of {num(goal)} g · </span>
-        <span className="font-semibold">{leftOrOver(value, goal, " g")}</span>
-      </>
-    ),
-    children: <Bar value={value} target={goal} className={color} />,
-  });
-
+  const rest = [
+    ["Sugar", `${num(totals.sugar_g)} g`],
+    ["Saturated fat", `${num(totals.saturated_fat_g)} g`],
+    ["Sodium", `${num(totals.sodium_mg)} mg`],
+  ];
   return (
-    <section aria-label={`Nutrition for ${longDate(date)}`} className="lead">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="title">Nutrition</h2>
-        <span className="text-sm text-soft">{mealCount === 0 ? "No meals yet" : plural(mealCount, "meal")}</span>
-      </div>
-      <p className="text-sm text-soft">{formatDate(date, { weekday: "long", day: "numeric", month: "long" })}</p>
-      {/* The heavy rule from a printed nutrition label. Only here. */}
-      <div aria-hidden className="mt-3 h-1 bg-ink" />
-
-      <CalorieRing value={calories} target={target} />
-
-      <dl className="mt-6 grid grid-cols-3 rounded-xl bg-fill py-3 text-center">
-        <Stat name="Maintenance" value={num(profile.maintenance_calories)} />
-        <Stat name="Eaten" value={num(calories)} />
-        <Stat
-          name={`${deficit < 0 ? "Surplus" : "Deficit"}${isToday ? " so far" : ""}`}
-          value={mealCount === 0 && !isToday ? "–" : num(Math.abs(deficit))}
-        />
+    <section aria-label={`Macros for ${longDate(date)}`}>
+      <h2 className="title">Macros</h2>
+      <dl className="mt-6 space-y-6">
+        {MACROS.map(({ name, key, color }) => (
+          <div key={key}>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-lg font-medium">{name}</dt>
+              <dd className="text-right">
+                <span className="display text-3xl leading-none">{num(totals[key])} g</span>{" "}
+                <span className="text-soft">of {num(profile[key])} g</span>
+              </dd>
+            </div>
+            <Bar value={totals[key]} target={profile[key]} className={color} />
+            <dd className="mt-1.5 text-sm">{leftOrOver(totals[key], profile[key], " g")}</dd>
+          </div>
+        ))}
       </dl>
-
-      <div className="mt-3">
-        <LabelRow name="Protein" {...macro(shown.protein_g, profile.protein_g, "bg-protein")} />
-        <LabelRow name="Carbs" {...macro(shown.carbs_g, profile.carbs_g, "bg-carbs")} />
-        <LabelRow name="Fiber" indent {...macro(shown.fiber_g, profile.fiber_g, "bg-fiber")} />
-        <LabelRow name="Sugar" indent amount={`${num(shown.sugar_g)} g`} />
-        <LabelRow name="Fat" {...macro(shown.fat_g, profile.fat_g, "bg-fat")} />
-        <LabelRow name="Saturated fat" indent amount={`${num(shown.saturated_fat_g)} g`} />
-        <LabelRow name="Sodium" amount={`${num(shown.sodium_mg)} mg`} />
-      </div>
-
-      <div className="border-t pt-4">
-        <MacroShare totals={shown} />
+      <dl className="mt-8 grid grid-cols-3 gap-3">
+        {rest.map(([name, value]) => (
+          <div key={name} className="flex flex-col-reverse justify-end">
+            <dt className="text-sm text-soft">{name}</dt>
+            <dd className="text-lg leading-snug font-semibold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-8">
+        <MacroShare totals={totals} />
       </div>
       {mealCount > 0 && (
         <SaveDayImage
-          day={{ date, isToday, totals, target, maintenance: profile.maintenance_calories, goals: profile }}
+          day={{ date, isToday, totals, planned: profile.deficit_calories, target: calorieTarget(profile), maintenance: profile.maintenance_calories, goals: profile }}
         />
       )}
     </section>
   );
 }
-
-const RADIUS = 88;
-const LENGTH = 2 * Math.PI * RADIUS;
-
-/** Calories eaten as a share of the target. It stops at a full circle; the text says how far over. */
-function CalorieRing({ value, target }: { value: number; target: number }) {
-  const share = target > 0 ? Math.min(1, value / target) : 0;
-  return (
-    <div className="relative mx-auto mt-6 size-52">
-      <svg aria-hidden viewBox="0 0 200 200" fill="none" strokeWidth={12} className="size-full -rotate-90">
-        <circle cx={100} cy={100} r={RADIUS} className="stroke-fill-strong" />
-        {share > 0 && (
-          <circle
-            cx={100}
-            cy={100}
-            r={RADIUS}
-            className="stroke-primary"
-            strokeLinecap="round"
-            strokeDasharray={`${share * LENGTH} ${LENGTH}`}
-          />
-        )}
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <p className={`display leading-none ${value > 9999 ? "text-4xl" : "text-5xl"}`}>{num(value)}</p>
-        <p className="mt-2 text-sm text-soft">of {num(target)} kcal</p>
-        <p className="text-sm font-semibold">{leftOrOver(value, target)}</p>
-      </div>
-    </div>
-  );
-}
-
-const Stat = ({ name, value }: { name: string; value: string }) => (
-  <div className="flex flex-col-reverse px-1 not-first:border-l">
-    <dt className="text-xs text-soft">{name}</dt>
-    <dd className="text-lg leading-snug font-semibold">{value}</dd>
-  </div>
-);

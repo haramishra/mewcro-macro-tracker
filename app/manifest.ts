@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "mewcro",
     short_name: "mewcro",
-    description: "Personal macro tracker",
+    description: "Track your calorie deficit and macros",
     start_url: "/",
     scope: "/",
     display: "standalone",

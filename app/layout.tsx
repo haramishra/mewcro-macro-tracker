@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import { Archivo } from "next/font/google";
 import "./globals.css";
+
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
 
 export const metadata: Metadata = {
   applicationName: "mewcro",
   title: { default: "mewcro", template: "%s · mewcro" },
-  description: "Personal macro tracker",
+  description: "Track your calorie deficit and macros",
 };
 
 export const viewport: Viewport = { themeColor: "#f4f2f1", colorScheme: "light", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className={`${archivo.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

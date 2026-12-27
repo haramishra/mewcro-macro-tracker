@@ -229,28 +229,35 @@ describe("week so far", () => {
     weekSoFar({ byDay: eaten(entries), maintenance: 2400, target: 1900, today });
 
   it("has no days on Monday", () => {
-    expect(week("2026-12-21", [["2026-12-20", 1500], ["2026-12-21", 1500]])).toEqual({ balance: 0, counted: 0, elapsed: 0 });
+    expect(week("2026-12-21", [["2026-12-20", 1500], ["2026-12-21", 1500]])).toMatchObject({ balance: 0, counted: 0, elapsed: 0 });
   });
 
   it("runs from Monday to Saturday on Sunday", () => {
     const entries = dateRange("2026-12-20", "2026-12-27").map((d): [string, number] => [d, 2000]);
-    expect(week("2026-12-27", entries)).toEqual({ balance: 600, counted: 6, elapsed: 6 });
+    expect(week("2026-12-27", entries)).toMatchObject({ balance: 600, counted: 6, elapsed: 6 });
   });
 
   it("crosses a year boundary", () => {
     // Friday. The week began on Monday 28 December.
     expect(
       week("2027-01-01", [["2026-12-27", 3000], ["2026-12-28", 1800], ["2026-12-31", 1800]])
-    ).toEqual({ balance: -200, counted: 2, elapsed: 4 });
+    ).toMatchObject({ balance: -200, counted: 2, elapsed: 4 });
   });
 
   it("leaves out missing and half logged days", () => {
-    expect(week("2026-12-25", [["2026-12-21", 1580], ["2026-12-22", 1199], ["2026-12-24", 1940]])).toEqual({
+    expect(week("2026-12-25", [["2026-12-21", 1580], ["2026-12-22", 1199], ["2026-12-24", 1940]])).toMatchObject({
       balance: -280,
       counted: 2,
       elapsed: 4,
     });
-    expect(week("2026-12-25", [])).toEqual({ balance: 0, counted: 0, elapsed: 4 });
+    expect(week("2026-12-25", [])).toMatchObject({ balance: 0, counted: 0, elapsed: 4 });
+  });
+
+  it("covers a whole past week when told where it starts", () => {
+    const entries = dateRange("2026-12-07", "2026-12-20").map((d): [string, number] => [d, 2000]);
+    const input = { byDay: eaten(entries), maintenance: 2400, target: 1900, from: "2026-12-07", today: "2026-12-14" };
+    expect(weekSoFar(input)).toMatchObject({ balance: 700, counted: 7, elapsed: 7, totalDeficit: 2800 });
+    expect(weekSummary(700, 7, "that week")).toBe("700 kcal over target that week");
   });
 
   it("says over, under or on target", () => {

@@ -14,20 +14,18 @@ import { Button } from "./ui/button";
 export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
   if (meals.length === 0) {
     return (
-      <p className="surface text-soft">
-        Nothing logged for this day. Days without meals are left out of your averages.
-      </p>
+      <p className="surface text-soft">Nothing logged for this day yet</p>
     );
   }
   return (
-    <div className="surface space-y-6 pb-2 sm:pb-3">
+    <div className="surface space-y-8 pb-2 sm:pb-3">
       {MEAL_TYPES.map((type) => {
         const group = meals.filter((meal) => meal.meal_type === type);
         if (group.length === 0) return null;
         const calories = group.reduce((sum, meal) => sum + meal.calories, 0);
         return (
           <section key={type}>
-            <h2 className="flex items-baseline title justify-between pb-2">
+            <h2 className="flex items-baseline justify-between pb-2 text-lg font-semibold">
               <span className="capitalize">{type}</span>
               {/* With one meal the total would only repeat the row below. */}
               {group.length > 1 && <span className="text-soft">{num(calories)} kcal</span>}
@@ -101,11 +99,11 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
               Protein {num(meal.protein_g)} g, carbs {num(meal.carbs_g)} g, fat {num(meal.fat_g)} g
             </span>
           </span>
-          <span className="shrink-0 font-semibold">{num(meal.calories)} kcal</span>
+          <span className="shrink-0 text-lg font-semibold">{num(meal.calories)} kcal</span>
         </summary>
 
         <div className="space-y-4 pb-4 pl-4">
-          <ul className="rounded-xl bg-fill px-4">
+          <ul className="rounded-2xl bg-fill px-4">
             {meal.items.map((item, i) => (
               <li key={i} className="not-first:border-t py-3">
                 <div className="flex items-baseline justify-between gap-4">

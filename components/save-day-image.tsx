@@ -24,9 +24,9 @@ export function SaveDayImage({ day }: { day: DayImage }) {
   }
 
   return (
-    <div className="mt-5">
+    <div className="mt-8">
       <Problem>{problem}</Problem>
-      <Button variant="outline" className="w-full" disabled={busy} onClick={(event) => save(event.currentTarget)}>
+      <Button variant="outline" disabled={busy} onClick={(event) => save(event.currentTarget)}>
         {busy ? "Making the image…" : "Save as image"}
       </Button>
     </div>

@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center rounded-control font-semibold whitespace-nowrap select-none transition-[scale,background-color,opacity] duration-150 active:scale-[0.97] active:duration-75 motion-reduce:active:scale-100 disabled:pointer-events-none",
+  "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap select-none transition-[scale,background-color,opacity] duration-150 active:scale-[0.97] active:duration-75 motion-reduce:active:scale-100 disabled:pointer-events-none",
   {
     variants: {
       variant: {
@@ -13,7 +13,7 @@ const buttonVariants = cva(
         link: "text-ink hover:bg-fill contrast-more:underline disabled:opacity-45",
       },
       size: {
-        default: "h-11 px-5 text-base",
+        default: "h-12 px-6 text-base",
         sm: "h-9 px-4 text-sm",
         text: "-mx-2.5 h-9 px-2.5 text-sm",
       },

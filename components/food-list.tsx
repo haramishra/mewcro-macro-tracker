@@ -65,7 +65,7 @@ export function FoodList({ foods, today, intro }: { foods: Food[]; today: string
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-5">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 lg:flex-nowrap">
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 lg:flex-nowrap">
         {intro}
         {!adding && <Button onClick={() => setAdding(true)}>Add a food</Button>}
       </div>
@@ -138,10 +138,10 @@ function FoodRow({ food, today }: { food: Food; today: string }) {
   }
 
   return (
-    <li className="not-first:border-t py-4">
+    <li className="not-first:border-t py-5">
       <div className="grid gap-x-8 gap-y-3 lg:grid-cols-[minmax(0,1fr)_auto_14rem] lg:items-center">
         <div className="min-w-0">
-          <p className="font-medium break-words">{food.name}</p>
+          <p className="text-xl leading-snug font-semibold break-words">{food.name}</p>
           <p className="text-sm break-words text-soft">
             Per {food.serving_name} ({amount(food.serving_grams)} g)
           </p>
@@ -210,11 +210,11 @@ function FoodRow({ food, today }: { food: Food; today: string }) {
 /** One number from the label, with its name underneath as on Today. */
 const Fact = ({ name, value, color }: { name: string; value: string; color?: string }) => (
   <div className="flex flex-col-reverse">
-    <dt className="flex items-center gap-1.5 text-xs text-soft lg:justify-end">
+    <dt className="flex items-center gap-1.5 text-[0.8125rem] text-soft lg:justify-end">
       {color && <span aria-hidden className={`size-1.5 rounded-full ${color}`} />}
       {name}
     </dt>
-    <dd className="leading-snug font-semibold">{value}</dd>
+    <dd className="text-lg leading-snug font-semibold">{value}</dd>
   </div>
 );
 

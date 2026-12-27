@@ -17,6 +17,7 @@ import {
   type Errors,
   type Worked,
 } from "@/components/plan-form";
+import { Level } from "@/components/level";
 import { LabelRow, MacroShare } from "@/components/nutrition-label";
 import { Button } from "@/components/ui/button";
 import { WEIGHT_TRACKING } from "@/lib/features";
@@ -70,7 +71,7 @@ export function SettingsForm({ profile, trendKg, today }: { profile: Profile; tr
 
   return (
     <form
-      className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]"
+      className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_26rem]"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -143,26 +144,42 @@ export function SettingsForm({ profile, trendKg, today }: { profile: Profile; tr
 
 /** What the form adds up to as it stands, saved or not. */
 function PlanSoFar({ draft, worked, kg, today }: { draft: Draft; worked: Worked; kg: number; today: string }) {
-  const { target, weeklyLoss, goalDate } = outcome({ draft, worked, kg, from: today });
+  const { ready, target, weeklyLoss, goalDate } = outcome({ draft, worked, kg, from: today });
   const { protein_g, carbs_g, fat_g } = toProfile(draft);
+  const { maintenance, deficit } = worked;
+  const share = ready ? worked.target / maintenance : 0;
   return (
-    <section aria-labelledby="plan-so-far" className="lead">
-      <h2 id="plan-so-far" className="title">
-        Daily calorie target
-      </h2>
-      <div aria-live="polite">
-        <p className="mt-3">
-          <span className="display text-5xl leading-none">{target}</span> <span className="ml-1 text-soft">kcal</span>
-        </p>
-        <div className="mt-4 border-t">
+    <section aria-labelledby="plan-so-far" className="overflow-hidden rounded-3xl bg-card">
+      <div className="relative isolate h-80" aria-live="polite">
+        <Level
+          level={share}
+          className="absolute inset-0"
+          face={
+            <div className="absolute inset-0 flex flex-col justify-between p-5 sm:p-7">
+              <p className="leading-tight">
+                <span className="display text-3xl leading-none">{ready ? num(deficit) : "–"}</span> kcal deficit
+              </p>
+              <p className="leading-tight">
+                <span className="display block text-7xl leading-[0.85]">{target}</span>
+                <span className="mt-2 block text-lg">kcal to eat a day</span>
+              </p>
+            </div>
+          }
+        />
+      </div>
+      <div className="p-5 sm:p-7">
+        <h2 id="plan-so-far" className="title">
+          Your plan
+        </h2>
+        <div className="mt-2">
           <LabelRow name="Expected loss per week" detail={<strong className="text-base">{weeklyLoss}</strong>} />
           <LabelRow name="Estimated goal date" detail={<strong className="text-base">{goalDate}</strong>} />
         </div>
+        <div className="border-t pt-4">
+          <MacroShare totals={{ protein_g, carbs_g, fat_g }} />
+        </div>
+        <p className="mt-5 text-sm text-soft">Updates as you edit. Save to use it.</p>
       </div>
-      <div className="border-t pt-4">
-        <MacroShare totals={{ protein_g, carbs_g, fat_g }} />
-      </div>
-      <p className="mt-5 text-sm text-soft">Updates as you edit. Save to use it.</p>
     </section>
   );
 }
@@ -170,7 +187,7 @@ function PlanSoFar({ draft, worked, kg, today }: { draft: Draft; worked: Worked;
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="surface">
-      <h2 className="title mb-4">{title}</h2>
+      <h2 className="title mb-5">{title}</h2>
       {children}
     </section>
   );

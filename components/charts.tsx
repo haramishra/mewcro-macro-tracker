@@ -15,14 +15,15 @@ import {
 } from "recharts";
 import { formatDate, shortDate } from "@/lib/dates";
 import { num, signed } from "@/lib/format";
-import { macroCalories, wellOver, type Totals } from "@/lib/nutrition";
+import { macroCalories, type Totals } from "@/lib/nutrition";
 
 const INK = "var(--foreground)";
 const SOFT = "var(--muted-foreground)";
 const FAINT = "var(--border)";
-const LABEL = "var(--popover)";
-const MAIN = "var(--primary)";
-const BAR = "var(--bar)";
+const PAGE = "var(--background)";
+/** The deficit, and nothing else. */
+const DEFICIT = "var(--primary)";
+const FOOD = "var(--food)";
 
 export type ChartDay = { date: string; isToday: boolean } & Partial<Totals>;
 
@@ -62,31 +63,33 @@ const chart = (height: number) => ({
   margin: { top: 8, right: 4, bottom: 0, left: 0 },
 });
 
-/** A softly rounded bar. Today isn't finished, so it gets a lighter fill. */
-function DayBar({ x, y, width, height, fill, payload }: BarShapeProps) {
+/** A softly rounded bar that grows from the axis. A day that isn't finished or doesn't count is lighter. */
+function DayBar({ x, y, width, height, fill, payload, index = 0, faint }: BarShapeProps & { faint?: boolean }) {
   const top = Math.min(Number(y), Number(y) + Number(height));
   const w = Math.max(0, Number(width));
   const h = Math.abs(Number(height));
   return (
     <rect
+      className={Number(height) < 0 ? "sink" : "rise"}
+      style={{ animationDelay: `${Math.min(index * 14, 700)}ms` }}
       x={Number(x)}
       y={top}
       width={w}
       height={h}
       rx={Math.min(5, w / 3, h / 2)}
       fill={fill}
-      fillOpacity={(payload as ChartDay).isToday ? 0.35 : 1}
+      fillOpacity={faint || (payload as ChartDay).isToday ? 0.35 : 1}
     />
   );
 }
 
-/** The same bar with a sliver of white between stacked parts. */
-const StackedBar = (props: BarShapeProps) => <DayBar {...props} height={Math.max(0, Number(props.height) - 1.5)} />;
+/** The same bar with a sliver of space between stacked parts. */
+const StackedBar = (props: BarShapeProps & { faint?: boolean }) => <DayBar {...props} height={Math.max(0, Number(props.height) - 1.5)} />;
 
-/** A white casing keeps the line visible where it crosses bars. */
+/** A casing in the page color keeps the line visible where it crosses bars. */
 const levelLine = (y: number) => [
-  <ReferenceLine key="casing" y={y} stroke={LABEL} strokeWidth={3} zIndex={500} />,
-  <ReferenceLine key="line" y={y} stroke={INK} strokeWidth={1.25} zIndex={501} />,
+  <ReferenceLine key="casing" y={y} stroke={PAGE} strokeWidth={4} zIndex={500} />,
+  <ReferenceLine key="line" y={y} stroke={INK} strokeWidth={2} zIndex={501} />,
 ];
 
 type TooltipState<T> = { active?: boolean; payload?: readonly { payload?: T }[] };
@@ -119,8 +122,8 @@ function tooltip<T extends { date: string; isToday?: boolean }>(lines: (day: T) 
 export function ChartSection({ title, keys, children }: { title: string; keys?: ReactNode; children: ReactNode }) {
   return (
     <figure>
-      <figcaption className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <span className="title">{title}</span>
+      <figcaption className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 className="title">{title}</h2>
         <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-soft">{keys}</span>
       </figcaption>
       {children}
@@ -145,20 +148,18 @@ export function Key({ mark, children }: { mark: "line" | "trend" | "thin" | "das
   );
 }
 
-const COLORS = { calories: BAR, protein_g: "var(--protein)", fiber_g: "var(--fiber)" };
+const COLORS = { protein_g: "var(--protein)", fiber_g: "var(--fiber)" };
 
 export function DailyBars({
   data,
   nutrient,
   name,
-  unit,
   target,
   height = 220,
 }: {
   data: ChartDay[];
   nutrient: keyof typeof COLORS;
   name: string;
-  unit: string;
   target: number;
   height?: number;
 }) {
@@ -168,31 +169,51 @@ export function DailyBars({
       <XAxis {...xAxis(data.length)} />
       <YAxis {...yAxis} {...scale(0, Math.max(target, ...data.map((day) => day[nutrient] ?? 0)))} />
       {tooltip<ChartDay>((day) =>
-        day[nutrient] === undefined
-          ? ["Nothing logged"]
-          : [`${name} ${num(day[nutrient])} ${unit}`, `Target ${num(target)} ${unit}`]
+        day[nutrient] === undefined ? ["Nothing logged"] : [`${name} ${num(day[nutrient])} g`, `Target ${num(target)} g`]
       )}
-      <Bar
-        dataKey={nutrient}
-        fill={COLORS[nutrient]}
-        shape={(props: BarShapeProps) => {
-          const over = nutrient === "calories" && wellOver((props.payload as ChartDay).calories ?? 0, target);
-          return <DayBar {...props} fill={over ? MAIN : COLORS[nutrient]} />;
-        }}
-        isAnimationActive={false}
-      />
+      <Bar dataKey={nutrient} fill={COLORS[nutrient]} shape={DayBar} isAnimationActive={false} />
       {levelLine(target)}
     </BarChart>
   );
 }
 
-export function MacroBars({ data }: { data: ChartDay[] }) {
+/** Calories eaten with the deficit stacked on top, up to maintenance. A surplus goes past it. */
+export function GapBars({ data, maintenance, target }: { data: ChartDay[]; maintenance: number; target: number }) {
+  const days = data.map((day) => {
+    if (day.calories === undefined) return day;
+    const gap = maintenance - day.calories;
+    return { ...day, food: Math.min(day.calories, maintenance), deficit: Math.max(0, gap), surplus: Math.max(0, -gap) };
+  });
+  const bar = { stackId: "day", isAnimationActive: false };
+  // The same cut-off as usableDays.
+  const Part = (props: BarShapeProps) => (
+    <StackedBar {...props} faint={((props.payload as ChartDay).calories ?? 0) < 0.5 * maintenance} />
+  );
+  return (
+    <BarChart data={days} barCategoryGap="18%" {...chart(340)}>
+      {grid}
+      <XAxis {...xAxis(data.length)} />
+      <YAxis {...yAxis} {...scale(0, Math.max(maintenance, ...data.map((day) => day.calories ?? 0)))} />
+      {tooltip<ChartDay>((day) => {
+        if (day.calories === undefined) return ["Nothing logged"];
+        const gap = Math.round(maintenance - day.calories);
+        return [`Eaten ${num(day.calories)} kcal`, `${gap < 0 ? "Surplus" : "Deficit"} ${num(Math.abs(gap))} kcal`];
+      })}
+      <Bar dataKey="food" fill={FOOD} shape={Part} {...bar} />
+      <Bar dataKey="deficit" fill={DEFICIT} shape={Part} {...bar} />
+      <Bar dataKey="surplus" fill={INK} shape={Part} {...bar} />
+      {levelLine(target)}
+    </BarChart>
+  );
+}
+
+export function MacroBars({ data, height = 260 }: { data: ChartDay[]; height?: number }) {
   const calories = data.map((day) => (day.protein_g === undefined ? null : macroCalories(day as Totals)));
   const days = data.map((day, i) => ({ ...day, ...calories[i] }));
   const totals = calories.map((c) => (c ? c.protein + c.carbs + c.fat : 0));
   const bar = { stackId: "macros", shape: StackedBar, isAnimationActive: false };
   return (
-    <BarChart data={days} barCategoryGap="18%" {...chart(220)}>
+    <BarChart data={days} barCategoryGap="18%" {...chart(height)}>
       {grid}
       <XAxis {...xAxis(data.length)} />
       <YAxis {...yAxis} {...scale(0, Math.max(1, ...totals))} />
@@ -213,7 +234,7 @@ export type DeficitDay = { date: string; deficit: number | null };
 export function DeficitBars({ data, planned }: { data: DeficitDay[]; planned: number }) {
   const values = data.map((day) => day.deficit ?? 0);
   return (
-    <BarChart data={data} barCategoryGap="18%" {...chart(220)}>
+    <BarChart data={data} barCategoryGap="18%" {...chart(360)}>
       {grid}
       <XAxis {...xAxis(data.length)} axisLine={false} />
       <YAxis {...yAxis} {...scale(Math.min(0, ...values), Math.max(planned, ...values))} />
@@ -224,9 +245,9 @@ export function DeficitBars({ data, planned }: { data: DeficitDay[]; planned: nu
       )}
       <Bar
         dataKey="deficit"
-        fill={BAR}
+        fill={DEFICIT}
         shape={(props: BarShapeProps) => (
-          <DayBar {...props} fill={((props.payload as DeficitDay).deficit ?? 0) < 0 ? MAIN : BAR} />
+          <DayBar {...props} fill={((props.payload as DeficitDay).deficit ?? 0) < 0 ? INK : DEFICIT} />
         )}
         isAnimationActive={false}
       />
@@ -244,7 +265,7 @@ export function ChangeChart({ data }: { data: ChangeDay[] }) {
   const max = Math.max(0, ...values);
   const room = min === max ? 0.1 : 0;
   return (
-    <ComposedChart data={data} {...chart(240)}>
+    <ComposedChart data={data} className="trace" {...chart(320)}>
       {grid}
       <XAxis {...xAxis(data.length)} axisLine={false} />
       <YAxis {...yAxis} {...scale(min - room, max + room, 0.1)} tickFormatter={(value: number) => signed(value, 1)} />
@@ -253,8 +274,9 @@ export function ChangeChart({ data }: { data: ChangeDay[] }) {
       <Line
         dataKey="kg"
         type="linear"
-        stroke={INK}
-        strokeWidth={2.5}
+        pathLength={1}
+        stroke={DEFICIT}
+        strokeWidth={4}
         strokeLinecap="round"
         strokeLinejoin="round"
         dot={false}
@@ -287,12 +309,12 @@ export function WeightChart({ data, goalKg }: { data: WeightDay[]; goalKg: numbe
       <Line
         {...line}
         dataKey="trend"
-        stroke={MAIN}
+        stroke={DEFICIT}
         strokeWidth={3}
         strokeLinecap="round"
         strokeLinejoin="round"
         connectNulls
-        dot={single ? { r: 5, fill: MAIN, stroke: LABEL, strokeWidth: 2 } : false}
+        dot={single ? { r: 5, fill: DEFICIT, stroke: PAGE, strokeWidth: 2 } : false}
       />
     </ComposedChart>
   );

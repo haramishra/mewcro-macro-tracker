@@ -3,12 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Loading } from "@/components/loading";
-import { LogBox } from "@/components/log-box";
+import { GapField } from "@/components/gap-field";
+import { LogBox, REVIEW_ID } from "@/components/log-box";
 import { LogWeight } from "@/components/log-weight";
 import { MacroHistory } from "@/components/macro-history";
 import { MealList } from "@/components/meal-list";
-import { Bar, NutritionLabel } from "@/components/nutrition-label";
-import { WeekSoFar } from "@/components/week-so-far";
+import { Bar, MacroPanel } from "@/components/nutrition-label";
+import { Page } from "@/components/page";
+import { WeekStrip } from "@/components/week-strip";
 import { getFoods, getMacrosSince, getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
 import { WEIGHT_TRACKING } from "@/lib/features";
@@ -21,9 +23,12 @@ export const metadata: Metadata = { title: "Today" };
 
 export default function TodayPage({ searchParams }: PageProps<"/">) {
   return (
-    <Suspense fallback={<Loading />}>
-      <Today searchParams={searchParams} />
-    </Suspense>
+    <Page>
+      {/* Before the day is known nothing has been eaten, so the picture is all red. */}
+      <Suspense fallback={<div role="status" aria-label="Loading" className="h-[26rem] bg-primary lg:h-[max(38rem,min(100svh-10rem,46rem))]" />}>
+        <Today searchParams={searchParams} />
+      </Suspense>
+    </Page>
   );
 }
 
@@ -37,29 +42,40 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const trend = currentTrend(weighIns, today);
   const { start_weight_kg: startKg, goal_weight_kg: goalKg } = profile;
 
+  const totals = sumTotals(meals);
+  const isToday = date === today;
+
   return (
     <>
-      <DateNav date={date} today={today} />
-      <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr]">
-        <div className="min-w-0 lg:col-start-2">
-          <LogBox viewedDate={date} today={today} recent={loadRecentMeals(month)} known={loadKnownFoods(month)} />
-        </div>
+      <GapField
+        eaten={totals.calories}
+        logged={meals.length > 0}
+        isToday={isToday}
+        maintenance={profile.maintenance_calories}
+        planned={profile.deficit_calories}
+        nav={<DateNav date={date} today={today} />}
+      >
+        <LogBox viewedDate={date} today={today} recent={loadRecentMeals(month)} known={loadKnownFoods(month)} />
+      </GapField>
+      <div id={REVIEW_ID} />
 
-        <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
-          <div className="lg:sticky lg:top-24">
-            <NutritionLabel
-              key={date}
-              date={date}
-              isToday={date === today}
-              totals={sumTotals(meals)}
-              mealCount={meals.length}
-              profile={profile}
-            />
-          </div>
+      <div className="wrap mt-16 space-y-20 lg:mt-24 lg:space-y-28">
+        <Suspense fallback={<Loading />}>
+          <WeekStrip profile={profile} date={date} today={today} />
+        </Suspense>
+
+        <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start">
+          <MacroPanel date={date} isToday={isToday} totals={totals} mealCount={meals.length} profile={profile} />
+          <section aria-labelledby="meals" className="min-w-0">
+            <h2 id="meals" className="title mb-6">
+              Meals
+            </h2>
+            <MealList meals={meals} today={today} />
+          </section>
         </div>
 
         {WEIGHT_TRACKING && (
-          <section aria-label="Weight" className="surface space-y-5 lg:col-start-2">
+          <section aria-label="Weight" className="surface space-y-5">
             {trend ? (
               <div>
                 <p className="flex flex-wrap justify-between gap-x-4">
@@ -79,15 +95,9 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           </section>
         )}
 
-        <div className="min-w-0 space-y-5 lg:col-start-2">
-          <Suspense fallback={<Loading />}>
-            <WeekSoFar profile={profile} today={today} />
-          </Suspense>
-          <MealList meals={meals} today={today} />
-          <Suspense fallback={<Loading />}>
-            <MacroChart today={today} />
-          </Suspense>
-        </div>
+        <Suspense fallback={<Loading />}>
+          <MacroChart today={today} />
+        </Suspense>
       </div>
     </>
   );
@@ -122,23 +132,18 @@ function DateNav({ date, today }: { date: string; today: string }) {
   const isToday = date === today;
   const next = addDays(date, 1);
   const step =
-    "grid size-10 place-items-center rounded-control bg-fill transition-[scale,background-color] duration-150 hover:bg-fill-strong active:scale-95 motion-reduce:active:scale-100";
+    "grid size-10 place-items-center rounded-full transition-[scale,background-color] duration-150 hover:bg-fill-strong active:scale-90 motion-reduce:active:scale-100";
   return (
-    <div className="mb-6 flex items-center justify-between gap-4">
-      <h1 className="display text-4xl leading-none sm:text-5xl">
-        {isToday ? "Today" : formatDate(date, { weekday: "short", day: "numeric", month: "short" })}
-      </h1>
-      <nav aria-label="Day" className="flex items-center gap-2">
-        {!isToday && (
-          <Link className={`${step} w-auto px-4 text-sm font-semibold`} href="/" aria-label="Back to today">
-            Today
-          </Link>
-        )}
+    <div className="flex w-fit items-center gap-2 text-ink">
+      <nav aria-label="Day" className="flex items-center rounded-full bg-card p-1">
         <Link className={step} href={`/?date=${addDays(date, -1)}`} aria-label="Previous day">
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
+        <h1 className="min-w-24 px-1 text-center font-semibold">
+          {isToday ? "Today" : formatDate(date, { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}
+        </h1>
         {isToday ? (
-          <span aria-hidden className="grid size-10 place-items-center rounded-control bg-fill opacity-40">
+          <span aria-hidden className="grid size-10 place-items-center opacity-30">
             <ChevronRight className="size-5" />
           </span>
         ) : (
@@ -147,6 +152,15 @@ function DateNav({ date, today }: { date: string; today: string }) {
           </Link>
         )}
       </nav>
+      {!isToday && (
+        <Link
+          className="grid h-12 place-items-center rounded-full bg-card px-5 font-semibold transition-[scale] duration-150 active:scale-95 motion-reduce:active:scale-100"
+          href="/"
+          aria-label="Back to today"
+        >
+          Today
+        </Link>
+      )}
     </div>
   );
 }

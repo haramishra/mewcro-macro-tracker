@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions";
 import { Loading } from "@/components/loading";
+import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { getWeighIns, requireProfile } from "@/lib/data";
 import { todayIso } from "@/lib/dates";
@@ -12,17 +13,19 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default function SettingsPage() {
   return (
-    <>
-      <h1 className="display mb-6 text-4xl leading-none sm:text-5xl">Settings</h1>
-      <Suspense fallback={<Loading />}>
-        <Settings />
-      </Suspense>
-      <form action={signOut} className="mt-8 border-t pt-6">
-        <Button type="submit" variant="outline">
-          Sign out
-        </Button>
-      </form>
-    </>
+    <Page>
+      <div className="wrap pt-6 sm:pt-10">
+        <h1 className="display mb-8 text-5xl leading-none sm:mb-12 sm:text-7xl">Settings</h1>
+        <Suspense fallback={<Loading />}>
+          <Settings />
+        </Suspense>
+        <form action={signOut} className="mt-8 border-t pt-6">
+          <Button type="submit" variant="outline">
+            Sign out
+          </Button>
+        </form>
+      </div>
+    </Page>
   );
 }
 

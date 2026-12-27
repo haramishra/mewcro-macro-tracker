@@ -6,6 +6,7 @@ export type DayImage = {
   date: string;
   isToday: boolean;
   totals: Totals;
+  planned: number;
   target: number;
   maintenance: number;
   goals: Pick<Totals, "protein_g" | "carbs_g" | "fat_g" | "fiber_g">;
@@ -47,52 +48,51 @@ export function drawDay(day: DayImage, themed: Element): Promise<Blob> {
     ctx!.fill();
   }
 
-  ctx.fillStyle = color("card");
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  const { totals, target, goals, maintenance } = day;
+  const calories = Math.round(totals.calories);
+  const deficit = maintenance - calories;
+  const soFar = day.isToday ? " so far" : "";
+  const [page, red] = [color("background"), color("primary")];
 
-  drawLogo(ctx, PAD, 34, 28, color("primary"), color("card"));
-  text("mewcro", PAD + 36, 56, 21, { weight: 600 });
-  text(formatDate(day.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), RIGHT, 56, 15, {
+  ctx.fillStyle = page;
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  drawLogo(ctx, PAD, 26, 28, red, page);
+  text("mewcro", PAD + 36, 48, 21, { weight: 600 });
+  text(formatDate(day.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }), RIGHT, 48, 15, {
     fill: soft,
     align: "right",
   });
-  ctx.fillStyle = ink;
-  ctx.fillRect(PAD, 80, INNER, 4);
 
-  // The calorie ring
-  const { totals, target, goals } = day;
-  const calories = Math.round(totals.calories);
-  const [cx, cy, radius] = [WIDTH / 2, 232, 104];
-  const share = target > 0 ? Math.min(1, calories / target) : 0;
-  ctx.lineWidth = 14;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = color("fill-strong");
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-  ctx.stroke();
-  if (share > 0) {
-    ctx.strokeStyle = color("primary");
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + share * 2 * Math.PI);
-    ctx.stroke();
+  // The same picture as components/gap-field.tsx: red from maintenance down to what was eaten.
+  const [top, bottom] = [76, 440];
+  const surface = top + (bottom - top) * Math.min(1, Math.max(0, deficit / maintenance));
+  ctx.fillStyle = red;
+  ctx.fillRect(0, top, WIDTH, surface - top);
+  ctx.fillStyle = deficit < 0 ? ink : color("food");
+  ctx.fillRect(0, surface, WIDTH, bottom - surface);
+  /** Everything written on it, once in the colors above the surface and once in those below. */
+  function face(fill: string, from: number, to: number) {
+    ctx!.save();
+    ctx!.beginPath();
+    ctx!.rect(0, from, WIDTH, to - from);
+    ctx!.clip();
+    text(num(Math.abs(deficit)), PAD - 5, top + 128, 138, { weight: 600, fill });
+    text(deficit < 0 ? `kcal over maintenance${soFar}` : `kcal deficit${soFar}`, PAD, top + 176, 25, { weight: 600, fill });
+    text("Maintenance", RIGHT, top + 24, 14, { fill, align: "right" });
+    text(num(maintenance), RIGHT, top + 43, 16, { weight: 600, fill, align: "right" });
+    if (day.planned > 0) {
+      const line = top + (bottom - top) * (day.planned / maintenance);
+      ctx!.fillStyle = fill;
+      ctx!.fillRect(RIGHT - 92, line, 92, 2);
+      text("Target", RIGHT, line + 19, 14, { fill, align: "right" });
+      text(num(target), RIGHT, line + 38, 16, { weight: 600, fill, align: "right" });
+    }
+    const width = text(num(calories), PAD - 2, bottom - 14, 46, { weight: 600, fill });
+    text("kcal eaten", PAD + width + 8, bottom - 14, 17, { fill });
+    ctx!.restore();
   }
-  text(num(calories), cx, cy - 2, calories > 9999 ? 48 : 58, { weight: 600, align: "center" });
-  text(`of ${num(target)} kcal`, cx, cy + 25, 16, { fill: soft, align: "center" });
-  text(leftOrOver(calories, target), cx, cy + 48, 16, { weight: 600, align: "center" });
-
-  // Maintenance, eaten and deficit
-  pill(PAD, 370, INNER, 74, color("fill"), 14);
-  const deficit = day.maintenance - calories;
-  const stats = [
-    ["Maintenance", num(day.maintenance)],
-    ["Eaten", num(calories)],
-    [`${deficit < 0 ? "Surplus" : "Deficit"}${day.isToday ? " so far" : ""}`, num(Math.abs(deficit))],
-  ];
-  stats.forEach(([name, value], i) => {
-    const x = PAD + (INNER / 3) * (i + 0.5);
-    text(value, x, 404, 21, { weight: 600, align: "center" });
-    text(name, x, 426, 13.5, { fill: soft, align: "center" });
-  });
+  face(color("primary-foreground"), top, surface);
+  face(deficit < 0 ? page : ink, surface, bottom);
 
   // The four with a goal
   const rows = [

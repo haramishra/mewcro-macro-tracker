@@ -98,11 +98,11 @@ function Choices<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex gap-3 rounded-xl border px-4 py-3 transition-[background-color,border-color,scale] duration-150 hover:bg-fill active:scale-[0.99] motion-reduce:active:scale-100 contrast-more:border-ink has-checked:border-ink has-checked:bg-fill has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+            className="flex gap-3 rounded-2xl border px-4 py-3 transition-[background-color,border-color,scale] duration-150 hover:bg-fill active:scale-[0.99] motion-reduce:active:scale-100 contrast-more:border-ink has-checked:border-ink has-checked:bg-fill has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
           >
             <input
               type="radio"
-              className="mt-1 size-4 shrink-0 accent-primary outline-none"
+              className="mt-1 size-4 shrink-0 accent-ink outline-none"
               name={name}
               value={option.value}
               checked={value === option.value}
@@ -275,7 +275,7 @@ function Warnings({ maintenance, deficit, bmrKcal, kg }: { maintenance: number; 
   const { belowBmr, tooFast, suggestedDeficit } = planWarnings({ maintenance, deficit, bmr: bmrKcal, kg });
   if (!belowBmr && !tooFast) return null;
   return (
-    <div role="status" className="space-y-1 rounded-xl bg-primary/10 px-4 py-3 text-sm">
+    <div role="status" className="space-y-1 rounded-xl bg-fill px-4 py-3 text-sm">
       {belowBmr && (
         <p>
           {num(maintenance - deficit)} is below your BMR of {num(bmrKcal)}, the energy your body uses at rest.
