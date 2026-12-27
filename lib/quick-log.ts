@@ -64,7 +64,7 @@ const MEALS = new Map<string, MealType>([
 const SAME_WORD = spellings(
   {
     dal: "daal dhal dahl",
-    roti: "chapati chapathi chappati phulka fulka",
+    roti: "chapati chapathi chappati phulka fulka chapatti chappatti",
     rice: "chawal bhaat bhat",
     egg: "anda ande",
     potato: "aloo alu",
@@ -79,6 +79,11 @@ const SAME_WORD = spellings(
     tomato: "tamatar",
     cucumber: "kheera",
     puri: "poori",
+    paratha: "parotha parota",
+    pakoda: "pakora pakore pakode bhajiya bhajia bhajji",
+    bhatura: "bhature bhatoora",
+    falooda: "faluda",
+    chai: "tea",
     omelet: "omelette omlette omlet",
     biryani: "biriyani briyani",
     ladoo: "laddu laddoo",
@@ -109,6 +114,9 @@ const tidy = (text: string) =>
     // Curry cut is always sold with the bone.
     .replace(/\bcurry[- ]cut\b(?: (?:boned|bonein))?/g, " bonein ")
     .replace(/\b(?:patta|band) gob(?:h)?i\b/g, " cabbage ")
+    // One dish, where "with" would otherwise split it into two foods. Chai has both counted already.
+    .replace(/\bpav (?:with|and|&) bhaji\b/g, " pav bhaji ")
+    .replace(/\b(tea|chai) with (?:milk and sugar|sugar and milk|milk|sugar)\b/g, " $1 ")
     .replace(/["'’!?()~:-]/g, " ");
 
 function singular(word: string): string {

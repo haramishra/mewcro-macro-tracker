@@ -9,7 +9,7 @@ import type { KnownFood } from "./quick-log";
  * saturated fat, sodium in mg.
  * Sources: USDA FoodData Central (SR Legacy, and FNDDS for foods as eaten), and the Indian Nutrient Databank (INDB) for
  * cooked dishes. INDB leaves fiber out of carbs, so it is added here. Its numbers include
- * the oil in the recipe.
+ * the oil in the recipe. Dishes noted as rough estimates come from food trackers and recipe sites.
  */
 type Per100 = [number, number, number, number, number, number, number, number];
 type Staple = {
@@ -40,6 +40,7 @@ const SABZI = volume(0.65);
 const GRAVY = volume(1);
 
 const BONE = "Bone left out, 35% of the weight";
+const ESTIMATE = "Rough estimate, recipes vary";
 
 const STAPLES: Staple[] = [
   { name: "Rice", aliases: ["rice", "white rice", "boiled rice", "steamed rice"], per100: [130, 2.7, 28.2, 0.3, 0.4, 0.1, 0.1, 1], units: RICE, serving: [1, "katori"] },
@@ -165,6 +166,45 @@ const STAPLES: Staple[] = [
   { name: "Watermelon", aliases: ["watermelon"], per100: [30, 0.6, 7.5, 0.1, 0.4, 6.2, 0, 1], units: volume(0.63), serving: [1, "cup"], note: "Weight without the rind" },
   { name: "Guava", aliases: ["guava"], per100: [68, 2.5, 14.3, 0.9, 5.4, 8.9, 0.3, 2], units: { piece: 55, cup: 165 }, serving: [1, "piece"] },
   { name: "Pomegranate", aliases: ["pomegranate"], per100: [83, 1.7, 18.7, 1.2, 4, 13.7, 0.1, 3], units: volume(0.72), serving: [1, "katori"], note: "Weight of the seeds only" },
+
+  // More dishes from USDA's survey foods and INDB.
+  { name: "Chai", aliases: ["chai", "masala chai", "milk chai"], per100: [51, 1.6, 8.9, 1.1, 0.1, 8.7, 0.6, 20], units: { ...liquid, cup: 150 }, serving: [1, "cup"], note: "With milk and sugar, 150 ml a cup" },
+  { name: "Fried chicken", aliases: ["fried chicken"], per100: [288, 17.8, 12.1, 18.8, 0.6, 0.1, 4.3, 624], units: { piece: 85 }, serving: [1, "piece"], note: "Coated and deep fried. Weight without bone" },
+  { name: "Tandoori chicken", aliases: ["tandoori chicken"], per100: [145, 16.3, 2.8, 7.9, 0.5, 1.6, 1, 158], units: {}, serving: [150, "g"], note: "Weight without bone" },
+  { name: "Veg momo", aliases: ["veg momo", "vegetable momo", "steamed veg momo"], per100: [125, 3.5, 20.5, 3.4, 0.7, 1.2, 1, 428], units: { piece: 30 }, serving: [6, "piece"], note: "Steamed, no chutney counted" },
+  { name: "Veg fried rice", aliases: ["veg fried rice", "vegetable fried rice"], per100: [174, 3.8, 32.5, 3.2, 1.1, 0.6, 0.5, 361], units: RICE, serving: [1, "cup"], note: "Cooked with oil" },
+  { name: "Chicken fried rice", aliases: ["chicken fried rice"], per100: [173, 7.3, 27.6, 3.7, 0.9, 0.5, 0.7, 359], units: RICE, serving: [1, "cup"], note: "Cooked with oil" },
+  { name: "Veg chowmein", aliases: ["chowmein", "chow mein", "veg chowmein"], per100: [117, 3, 15.7, 5, 2.1, 2.2, 1.4, 434], units: volume(0.92), serving: [1, "cup"], note: "Cooked with oil" },
+  { name: "Veg spring roll", aliases: ["spring roll", "veg spring roll"], per100: [270, 5.6, 30, 14.1, 2.3, 5.6, 2.1, 463], units: { piece: 64 }, serving: [1, "piece"], note: "Deep fried" },
+  { name: "Shahi paneer", aliases: ["shahi paneer"], per100: [156, 5.1, 8, 12.3, 1.4, 5, 7.3, 215], units: GRAVY, serving: [1, "katori"], note: "Cooked with oil" },
+  { name: "Paneer butter masala", aliases: ["paneer butter masala", "paneer makhani"], per100: [146, 7, 11.2, 8.8, 1.5, 7.5, 5.3, 151], units: GRAVY, serving: [1, "katori"], note: "Cooked with butter" },
+  { name: "Kadai paneer", aliases: ["kadai paneer", "kadhai paneer"], per100: [108, 4.3, 9.4, 6.8, 2.1, 5.5, 2, 144], units: GRAVY, serving: [1, "katori"], note: "Cooked with oil" },
+  // INDB leaves out most of the salt here, so sodium is a guess.
+  { name: "Butter chicken", aliases: ["butter chicken"], per100: [137, 10.9, 5.1, 8.7, 1.3, 2.4, 3, 300], units: GRAVY, serving: [1, "katori"], note: "Meat and gravy, no bone" },
+
+  // Rough estimates: the middle of what food trackers, packets and recipe sites say. Fiber, sugar,
+  // saturated fat, sodium and piece weights are often guesses.
+  { name: "Vada pav", aliases: ["vada pav"], per100: [243, 7.3, 32.1, 9.5, 3, 3, 1.5, 265], units: { piece: 125 }, serving: [1, "piece"], note: ESTIMATE },
+  { name: "Pakoda", aliases: ["pakoda", "onion pakoda", "veg pakoda", "bhaji", "onion bhaji", "kanda bhaji"], per100: [283, 9.5, 22.5, 17, 5, 3, 2, 400], units: { piece: 20 }, serving: [4, "piece"], note: `Deep fried. ${ESTIMATE}` },
+  { name: "Pav bhaji", aliases: ["pav bhaji"], per100: [140, 3.5, 20.2, 5, 2.2, 3, 2.3, 300], units: { plate: 396 }, serving: [1, "plate"], note: `Bhaji and pav together. ${ESTIMATE}` },
+  { name: "Kerala parotta", aliases: ["parotta", "porotta", "kerala parotta", "malabar parotta"], per100: [330, 8, 48.5, 11.6, 2, 2, 5, 450], units: { piece: 60 }, serving: [1, "piece"], note: ESTIMATE },
+  { name: "Bhatura", aliases: ["bhatura"], per100: [355, 11.3, 45.2, 14.5, 1.8, 2, 2.5, 400], units: { piece: 62 }, serving: [1, "piece"], note: `Deep fried. ${ESTIMATE}` },
+  { name: "Chole bhature", aliases: ["chole bhatura"], per100: [167, 4.1, 20.3, 8.2, 3.5, 2, 1.7, 330], units: { plate: 300 }, serving: [1, "plate"], note: ESTIMATE },
+  { name: "Kachori", aliases: ["kachori", "dal kachori"], per100: [380, 8, 43, 19.5, 4, 1.5, 4, 400], units: { piece: 50 }, serving: [1, "piece"], note: `Deep fried. ${ESTIMATE}` },
+  { name: "Aloo tikki", aliases: ["potato tikki"], per100: [170, 2.3, 27, 5.7, 2.5, 1.5, 0.9, 350], units: { piece: 55 }, serving: [1, "piece"], note: ESTIMATE },
+  { name: "Pani puri", aliases: ["pani puri", "golgappa", "golgappe", "puchka"], per100: [170, 4, 24.7, 6, 2.5, 4, 0.8, 300], units: { piece: 30, plate: 180 }, serving: [6, "piece"], note: `Filled. ${ESTIMATE}` },
+  { name: "Poha", aliases: ["poha", "kanda poha", "onion poha"], per100: [157, 2.6, 24.7, 5.2, 1.5, 1, 0.8, 300], units: SABZI, serving: [1, "katori"], note: `Cooked weight. ${ESTIMATE}` },
+  { name: "Upma", aliases: ["upma", "suji upma", "rava upma"], per100: [120, 2.7, 16.7, 5, 2.2, 1.5, 0.7, 100], units: SABZI, serving: [1, "katori"], note: ESTIMATE },
+  { name: "Chicken biryani", aliases: ["chicken biryani"], per100: [163, 8.5, 16.6, 7.4, 1, 1.2, 1.8, 300], units: { ...RICE, plate: 300 }, serving: [1, "plate"], note: `Weight without bone. ${ESTIMATE}` },
+  { name: "Chicken tikka", aliases: ["chicken tikka"], per100: [167, 22.5, 2.2, 7.5, 0.5, 1, 1.8, 450], units: { piece: 30 }, serving: [6, "piece"], note: `Boneless, no gravy. ${ESTIMATE}` },
+  { name: "Steamed chicken momo", aliases: ["chicken momo", "steamed chicken momo"], per100: [175, 9.5, 22.5, 5.2, 1.2, 1, 1.3, 350], units: { piece: 30 }, serving: [6, "piece"], note: `No chutney counted. ${ESTIMATE}` },
+  { name: "Fried chicken momo", aliases: ["fried chicken momo"], per100: [269, 9.5, 25, 14.5, 1.2, 1, 2.2, 380], units: { piece: 30 }, serving: [6, "piece"], note: `No chutney counted. ${ESTIMATE}` },
+  { name: "Falooda", aliases: ["falooda"], per100: [151, 4, 21.4, 5.5, 0.5, 17, 3.2, 50], units: { ml: 1, glass: 250 }, serving: [1, "glass"], note: `With ice cream. ${ESTIMATE}` },
+  { name: "Sweet lassi", aliases: ["lassi", "sweet lassi"], per100: [81, 2.1, 13.9, 1.9, 0, 13, 1.2, 40], units: liquid, serving: [1, "glass"], note: ESTIMATE },
+  { name: "Kheer", aliases: ["kheer", "rice kheer"], per100: [146, 4, 23.5, 4, 0.3, 15, 2.4, 45], units: GRAVY, serving: [1, "katori"], note: ESTIMATE },
+  { name: "Gulab jamun", aliases: ["gulab jamun"], per100: [300, 5.5, 48, 9.5, 0.5, 38, 4.5, 80], units: { piece: 40 }, serving: [1, "piece"], note: ESTIMATE },
+  { name: "Rasgulla", aliases: ["rasgulla", "rosogolla"], per100: [240, 6, 50, 2, 0.3, 44.4, 1.2, 40], units: { piece: 50 }, serving: [1, "piece"], note: ESTIMATE },
+  { name: "Jalebi", aliases: ["jalebi"], per100: [300, 4.2, 62.4, 4.3, 0.7, 42.8, 1.5, 30], units: { piece: 30 }, serving: [2, "piece"], note: ESTIMATE },
 ];
 
 export const staples = (): (Omit<KnownFood, "keys"> & { aliases: string[] })[] =>
