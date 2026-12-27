@@ -47,6 +47,10 @@ describe("everyday meals", () => {
     ["a glass of milk", [["Milk", 250]]],
     ["patta gobhi 100g", [["Cabbage sabzi", 100]]],
     ["1 tbsp peanut butter", [["Peanut butter", 16]]],
+    ["1 sweet bun and 50g chips", [["Sweet bun", 54], ["Potato chips", 50]]],
+    ["2 pooris with aloo curry", [["Puri", 72], ["Potato curry", 150]]],
+    ["5 kaju, 2 khajoor and 1 tbsp kishmish", [["Cashews", 8], ["Dates", 14.2], ["Raisins", 9]]],
+    ["2 omelettes, 1 slice cheese", [["Omelette", 220], ["Cheese slice", 21]]],
     ["chiken boneless 150g and cabage", [["Boneless chicken", 150], ["Cabbage sabzi", 98]]],
   ])("reads %j", (text, expected) => expect(read(text)).toEqual(expected));
 
@@ -101,6 +105,11 @@ describe("what goes to AI", () => {
     "monday 2 eggs",
     "0 eggs",
     "9000g rice",
+    "butter chicken",
+    "2 egg omelette",
+    "1 vada pav",
+    "200g chocolate milk",
+    "a glass of coconut milk",
     "constructor",
     "yesterday",
     "200g",
