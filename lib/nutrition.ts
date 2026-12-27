@@ -58,7 +58,7 @@ export function scaleItem(item: Item, grams: number): Item {
  * then comes from the label, not from Gemini, except where the label says nothing.
  * `saved_food` counts from 1, in the order the foods were given to Gemini.
  */
-export function applySavedFood({ saved_food, ...item }: AnalyzedItem, foods: Food[]): Item {
+export function applySavedFood({ saved_food, ...item }: Item & Pick<AnalyzedItem, "saved_food">, foods: Food[]): Item {
   const food = saved_food === null ? undefined : foods[saved_food - 1];
   if (!food) return item;
   const servings = item.grams / food.serving_grams;

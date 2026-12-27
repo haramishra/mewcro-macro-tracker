@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, use, useId, useState, type FormEvent } from "react";
-import { analyzeMeal, saveMeal } from "@/app/actions";
-import { addDays, todayIso } from "@/lib/dates";
+import { Suspense, use, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { analyzeMeal, deleteMeal, saveMeal } from "@/app/actions";
+import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
-import { mealAgain, type RecentMeal } from "@/lib/nutrition";
+import { mealAgain, sumTotals, type RecentMeal } from "@/lib/nutrition";
+import { indexFoods, quickLog, type FoodIndex, type KnownFood } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, type MealInput } from "@/lib/schemas";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
@@ -20,25 +21,83 @@ export function LogBox({
   viewedDate,
   today,
   recent,
+  known,
 }: {
   viewedDate: string;
   today: string;
   recent: Promise<RecentMeal[]>;
+  known: Promise<KnownFood[]>;
 }) {
   const [text, setText] = useState("");
   const [day, setDay] = useState<(typeof DAYS)[number]>("Today");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [reviewCount, setReviewCount] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [doing, setDoing] = useState<"logging" | "undoing" | "asking AI" | null>(null);
+  const busy = doing !== null;
   const [problem, setProblem] = useState("");
   const [savedOn, setSavedOn] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; text: string } | null>(null);
+  const foods = useFoodIndex(known);
 
-  async function analyze(event?: FormEvent) {
-    event?.preventDefault();
-    if (busy || !text.trim()) return;
-    setBusy(true);
+  const reviewing = drafts.length > 0;
+  // Null when it takes AI to understand the text.
+  const quick = useMemo(() => {
+    if (!foods || !text.trim()) return null;
+    const now = todayIso();
+    const meal = quickLog(text, foods, { today: now, mealType: mealTypeAt() });
+    return meal && day === "Yesterday" ? { ...meal, eaten_on: addDays(now, -1) } : meal;
+  }, [foods, text, day]);
+
+  function clearStatus() {
     setProblem("");
     setSavedOn(null);
+    setUndo(null);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (quick) logQuick(quick);
+    else analyze();
+  }
+
+  async function logQuick(meal: MealInput) {
+    if (busy || reviewing) return;
+    setDoing("logging");
+    clearStatus();
+    try {
+      const result = await saveMeal(meal);
+      if (result.ok) {
+        setText("");
+        setSavedOn(meal.eaten_on);
+        setUndo({ id: result.id, text });
+      } else setProblem(result.error);
+    } catch {
+      setProblem("Couldn't reach the server. Your text is still here.");
+    }
+    setDoing(null);
+  }
+
+  async function undoQuick({ id, text: typed }: { id: string; text: string }) {
+    if (busy) return;
+    setDoing("undoing");
+    setProblem("");
+    try {
+      const result = await deleteMeal(id);
+      if (result.ok) {
+        clearStatus();
+        // Anything typed since then stays.
+        setText((current) => current || typed);
+      } else setProblem(result.error);
+    } catch {
+      setProblem("Couldn't reach the server. The meal is still logged.");
+    }
+    setDoing(null);
+  }
+
+  async function analyze() {
+    if (busy || reviewing || !text.trim()) return;
+    setDoing("asking AI");
+    clearStatus();
     try {
       const result = await analyzeMeal(text);
       // On "Today" the text can still name another day, such as "Monday's lunch".
@@ -52,12 +111,11 @@ export function LogBox({
     } catch {
       setProblem("Couldn't reach the server. Your text is still here.");
     }
-    setBusy(false);
+    setDoing(null);
   }
 
   function logAgain(meal: RecentMeal) {
-    setProblem("");
-    setSavedOn(null);
+    clearStatus();
     setDrafts([{ id: 0, meal: mealAgain(meal, day === "Yesterday" ? addDays(today, -1) : today), again: true }]);
   }
 
@@ -75,12 +133,10 @@ export function LogBox({
     return result;
   }
 
-  const reviewing = drafts.length > 0;
-
   return (
     <div className="space-y-5">
       <div className="surface">
-        <form onSubmit={analyze}>
+        <form onSubmit={submit}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <label htmlFor="meal-text" className="display text-2xl leading-tight">
               What did you eat?
@@ -119,28 +175,62 @@ export function LogBox({
             readOnly={busy || reviewing}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) analyze(event);
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit(event);
             }}
           />
+          {quick && !reviewing && <QuickPreview meal={quick} today={today} />}
           {!reviewing && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button type="submit" disabled={busy || !text.trim()}>
-                {busy ? "Working it out…" : problem ? "Try again" : "Work it out"}
+                {doing === "asking AI"
+                  ? "Working it out…"
+                  : doing === "logging"
+                    ? "Logging…"
+                    : quick
+                      ? `Log ${num(sumTotals(quick.items).calories)} kcal`
+                      : problem
+                        ? "Try again"
+                        : "Work it out"}
               </Button>
+              {quick && !busy && (
+                <>
+                  <Button
+                    variant="link"
+                    size="text"
+                    onClick={() => {
+                      clearStatus();
+                      setDrafts([{ id: 0, meal: quick }]);
+                      setReviewCount(1);
+                    }}
+                  >
+                    Edit first
+                  </Button>
+                  <Button variant="link" size="text" onClick={analyze}>
+                    Use AI
+                  </Button>
+                </>
+              )}
               <p role="status" className="text-sm text-soft">
-                {busy ? (
+                {doing === "undoing" ? (
+                  "Undoing…"
+                ) : doing === "logging" ? null : busy ? (
                   "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."
                 ) : savedOn && savedOn !== viewedDate ? (
                   <SavedElsewhere date={savedOn} today={today} />
                 ) : savedOn ? (
                   "Saved"
-                ) : (
+                ) : quick ? null : (
                   <span className="hidden items-center gap-1 sm:flex">
                     <kbd className="keycap">Cmd or Ctrl</kbd>
                     <kbd className="keycap">Enter</kbd>
                   </span>
                 )}
               </p>
+              {undo && !busy && (
+                <Button variant="link" size="text" onClick={() => undoQuick(undo)}>
+                  Undo
+                </Button>
+              )}
             </div>
           )}
           <div className="has-[p]:mt-3 [&>*]:mb-0">
@@ -171,6 +261,49 @@ export function LogBox({
           onDiscard={() => removeDraft(draft.id)}
         />
       ))}
+    </div>
+  );
+}
+
+/** Null until the foods arrive. Text sent before that goes to Gemini, as it does for unknown foods. */
+function useFoodIndex(known: Promise<KnownFood[]>): FoodIndex | null {
+  const [index, setIndex] = useState<FoodIndex | null>(null);
+  useEffect(() => {
+    let current = true;
+    known.then(
+      (list) => current && setIndex(indexFoods(list)),
+      () => {}
+    );
+    return () => {
+      current = false;
+    };
+  }, [known]);
+  return index;
+}
+
+/** What the text was read as, so a wrong match is easy to spot before logging it. */
+function QuickPreview({ meal, today }: { meal: MealInput; today: string }) {
+  const totals = sumTotals(meal.items);
+  return (
+    <div className="mt-3 rounded-xl bg-fill px-4">
+      <ul>
+        {meal.items.map((item, i) => (
+          <li key={i} className="border-b py-2.5">
+            <div className="flex items-baseline justify-between gap-4">
+              <span className="min-w-0 break-words">
+                <span className="font-medium">{item.name}</span> <span className="text-sm text-soft">{item.quantity}</span>
+              </span>
+              <span className="shrink-0">{num(item.calories)} kcal</span>
+            </div>
+            <p className="text-sm break-words text-soft">{item.assumption}</p>
+          </li>
+        ))}
+      </ul>
+      <p className="py-2.5 text-sm text-soft">
+        <span className="capitalize">{meal.meal_type}</span>
+        {meal.eaten_on !== today && `, ${shortDate(meal.eaten_on)}`}. Protein {num(totals.protein_g)} g, carbs {num(totals.carbs_g)} g, fat{" "}
+        {num(totals.fat_g)} g
+      </p>
     </div>
   );
 }

@@ -21,9 +21,14 @@ export const itemSchema = z.object({
   saturated_fat_g: amount,
   sodium_mg: amount,
   assumption: z.string().nullable().describe("What was assumed, or null"),
+  // The person's own words for it, so it can be logged without AI next time. Older meals don't have it.
+  said: z.string().optional(),
 });
 
 const analyzedItemSchema = itemSchema.extend({
+  said: z
+    .string()
+    .describe("The food in the person's own words with spelling fixed and no amount, such as 'dal' or 'small fries'"),
   saved_food: amount.nullable().describe("The number of the saved food this is, or null when it isn't one"),
 });
 

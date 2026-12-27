@@ -9,11 +9,12 @@ import { MacroHistory } from "@/components/macro-history";
 import { MealList } from "@/components/meal-list";
 import { Bar, NutritionLabel } from "@/components/nutrition-label";
 import { WeekSoFar } from "@/components/week-so-far";
-import { getMacrosSince, getMeals, getWeighIns, requireProfile } from "@/lib/data";
+import { getFoods, getMacrosSince, getMeals, getWeighIns, requireProfile } from "@/lib/data";
 import { addDays, dateRange, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
 import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
-import { recentMeals, sumTotals, type Macros } from "@/lib/nutrition";
+import { knownFoods } from "@/lib/known-foods";
+import { recentMeals, sumTotals, type Macros, type Meal } from "@/lib/nutrition";
 import { currentTrend, goalProgress } from "@/lib/progress";
 
 export const metadata: Metadata = { title: "Today" };
@@ -32,6 +33,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const { date: asked } = await searchParams;
   const date = isIsoDate(asked) && asked < today ? asked : today;
   const [meals, weighIns] = await Promise.all([getMeals(date, date), getWeighIns()]);
+  const month = getMeals(addDays(today, -29), today);
   const trend = currentTrend(weighIns, today);
   const { start_weight_kg: startKg, goal_weight_kg: goalKg } = profile;
 
@@ -40,7 +42,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
       <DateNav date={date} today={today} />
       <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr]">
         <div className="min-w-0 lg:col-start-2">
-          <LogBox viewedDate={date} today={today} recent={loadRecentMeals(today)} />
+          <LogBox viewedDate={date} today={today} recent={loadRecentMeals(month)} known={loadKnownFoods(month)} />
         </div>
 
         <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
@@ -91,9 +93,13 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   );
 }
 
-/** Passed on as a promise, so the rest of the page doesn't wait for a month of meals. */
-async function loadRecentMeals(today: string) {
-  return recentMeals(await getMeals(addDays(today, -29), today));
+/** Both are passed on as promises, so the rest of the page doesn't wait for a month of meals. */
+async function loadRecentMeals(month: Promise<Meal[]>) {
+  return recentMeals(await month);
+}
+async function loadKnownFoods(month: Promise<Meal[]>) {
+  const [meals, saved] = await Promise.all([month, getFoods()]);
+  return knownFoods(meals, saved);
 }
 
 /** Always ends today, whichever day is open above. */

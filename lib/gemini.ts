@@ -20,6 +20,11 @@ const SYSTEM_INSTRUCTION = `You estimate nutrition from a person's description o
   spoon and handful. Convert each to grams.
 - Values are for the food as eaten, at the full stated quantity, not per 100 g.
   Respect whether a weight is raw or cooked. If unclear, assume cooked.
+- A weight given for meat or fish with bone includes the bone. "Boned" chicken and
+  curry cut mean with bone. Set grams to the edible part only: 65% of the weight for
+  chicken, a typical share for anything else. Say so in "assumption".
+- Set said to the person's own words for the food, keeping words that change what it
+  is, such as raw, fried, boneless or a brand. Fix spelling and leave out the amount.
 - Include cooking oil, ghee, butter, sugar, dressings and milk when the dish
   normally contains them, and name them in "assumption".
 - Use label values when the person gives them, or when you reliably know the

@@ -13,6 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 
 type Failure = { ok: false; error: string };
 export type Result = { ok: true } | Failure;
+/** The id is there to undo it. */
+export type SaveMealResult = { ok: true; id: string } | Failure;
 export type AnalyzeResult = { ok: true; drafts: MealInput[] } | Failure;
 
 const SIGNED_OUT: Failure = { ok: false, error: "You're signed out. Open the login page in another tab, sign in, then try again here." };
@@ -60,7 +62,7 @@ export async function analyzeMeal(text: string): Promise<AnalyzeResult> {
 }
 
 /** Creates a meal, or updates it when it has an id. Totals always come from the items. */
-export async function saveMeal(input: MealInput): Promise<Result> {
+export async function saveMeal(input: MealInput): Promise<SaveMealResult> {
   const session = await signedIn();
   if (!session) return SIGNED_OUT;
   const parsed = mealInputSchema.safeParse(input);
@@ -75,7 +77,7 @@ export async function saveMeal(input: MealInput): Promise<Result> {
   if (error) return fail(`Couldn't save the meal: ${error.message}`);
   if (data.length === 0) return fail("That meal no longer exists.");
   refreshEverything();
-  return { ok: true };
+  return { ok: true, id: data[0].id };
 }
 
 export async function deleteMeal(id: string): Promise<Result> {
