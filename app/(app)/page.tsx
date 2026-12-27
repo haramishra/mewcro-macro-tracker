@@ -39,6 +39,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const date = isIsoDate(asked) && asked < today ? asked : today;
   const [meals, weighIns] = await Promise.all([getMeals(date, date), getWeighIns()]);
   const month = getMeals(addDays(today, -29), today);
+  const known = loadKnownFoods(month);
   const trend = currentTrend(weighIns, today);
   const { start_weight_kg: startKg, goal_weight_kg: goalKg } = profile;
 
@@ -55,7 +56,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         planned={profile.deficit_calories}
         nav={<DateNav date={date} today={today} />}
       >
-        <LogBox viewedDate={date} today={today} recent={loadRecentMeals(month)} known={loadKnownFoods(month)} />
+        <LogBox viewedDate={date} today={today} recent={loadRecentMeals(month)} known={known} />
       </GapField>
       <div id={REVIEW_ID} />
 
@@ -70,7 +71,7 @@ async function Today({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
             <h2 id="meals" className="title mb-6">
               Meals
             </h2>
-            <MealList meals={meals} today={today} />
+            <MealList meals={meals} today={today} known={known} />
           </section>
         </div>
 

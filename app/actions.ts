@@ -68,12 +68,12 @@ export async function saveMeal(input: MealInput): Promise<SaveMealResult> {
   const parsed = mealInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
 
-  const { id, raw_text, ...meal } = parsed.data;
+  const { id, ...meal } = parsed.data;
   const row = { ...meal, ...sumTotals(meal.items) };
   const meals = session.supabase.from("meals");
   const { data, error } = id
     ? await meals.update(row).eq("id", id).select("id")
-    : await meals.insert({ ...row, raw_text, user_id: session.userId }).select("id");
+    : await meals.insert({ ...row, user_id: session.userId }).select("id");
   if (error) return fail(`Couldn't save the meal: ${error.message}`);
   if (data.length === 0) return fail("That meal no longer exists.");
   refreshEverything();

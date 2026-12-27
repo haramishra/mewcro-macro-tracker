@@ -6,13 +6,14 @@ import { analyzeMeal, deleteMeal, saveMeal } from "@/app/actions";
 import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
 import { mealAgain, sumTotals, type RecentMeal } from "@/lib/nutrition";
-import { indexFoods, quickLog, type FoodIndex, type KnownFood } from "@/lib/quick-log";
+import { quickLog, type KnownFood } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, type MealInput } from "@/lib/schemas";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
 import { Segments } from "./segments";
 import { Button } from "./ui/button";
+import { useFoodIndex } from "./use-food-index";
 
 const DAYS = ["Today", "Yesterday"] as const;
 
@@ -279,6 +280,7 @@ export function LogBox({
                 className="surface motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-97 motion-safe:slide-in-from-top-3 origin-top duration-350 ease-fluid"
                 meal={draft.meal}
                 today={today}
+                foods={foods}
                 heading={
                   draft.again
                     ? "Log again"
@@ -296,22 +298,6 @@ export function LogBox({
         )}
     </>
   );
-}
-
-/** Null until the foods arrive. Text sent before that goes to Gemini, as it does for unknown foods. */
-function useFoodIndex(known: Promise<KnownFood[]>): FoodIndex | null {
-  const [index, setIndex] = useState<FoodIndex | null>(null);
-  useEffect(() => {
-    let current = true;
-    known.then(
-      (list) => current && setIndex(indexFoods(list)),
-      () => {}
-    );
-    return () => {
-      current = false;
-    };
-  }, [known]);
-  return index;
 }
 
 /** What the text was read as, so a wrong match is easy to spot before logging it. */

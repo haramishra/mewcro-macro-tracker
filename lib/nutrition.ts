@@ -2,6 +2,7 @@ import { addDays, dateRange } from "./dates";
 import { calorieTarget } from "./plan";
 import { trendOn, usableDays } from "./progress";
 import {
+  MAX_MEAL_TEXT,
   MEAL_TYPES,
   type AnalyzedItem,
   type Food,
@@ -105,6 +106,24 @@ export function foodToMeal(food: Food, meal_type: MealType, eaten_on: string): M
 /** A new meal with the same food. Leaves out the id, because saving with one overwrites the original. */
 export function mealAgain({ raw_text, title, meal_type, items }: RecentMeal, eaten_on: string): MealInput {
   return { raw_text, title, meal_type, items, eaten_on };
+}
+
+/** What the editor has for each item. `added` is the text it came from, when it was added to the meal later. */
+export type EditedItem = { item: Item; added?: string };
+
+/** The meal with its edited items. The title and the person's words grow with what was added. */
+export function withItems(meal: MealInput, edited: EditedItem[]): MealInput {
+  const added = edited.filter((row) => row.added !== undefined);
+  const items = edited.map((row) => row.item);
+  if (added.length === 0) return { ...meal, items };
+  // When nothing is left of the original meal, its title would name food that isn't there.
+  const title = added.length < edited.length ? [meal.title] : [];
+  return {
+    ...meal,
+    title: [...title, ...added.map((row) => row.item.name)].join(", ").slice(0, 200),
+    raw_text: [...new Set([meal.raw_text, ...added.map((row) => row.added)])].join(", ").slice(0, MAX_MEAL_TEXT),
+    items,
+  };
 }
 
 /** The latest different meals, newest first. Needs meals oldest first, as getMeals returns them. */

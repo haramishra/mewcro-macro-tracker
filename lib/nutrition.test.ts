@@ -13,6 +13,7 @@ import {
   scaleItem,
   sumTotals,
   weeklyReport,
+  withItems,
   type Meal,
 } from "./nutrition";
 import { mealInputSchema, type Food, type Item, type Profile } from "./schemas";
@@ -150,6 +151,32 @@ describe("logging a meal again", () => {
     expect(titles(meals)).toEqual(["G", "F", "E", "D", "C", "B"]);
     expect(titles(meals, 2)).toEqual(["G", "F"]);
     expect(titles([])).toEqual([]);
+  });
+});
+
+describe("adding to a logged meal", () => {
+  const logged = { id: "x", title: "Dal, rice", raw_text: "dal rice", meal_type: "lunch" as const, eaten_on: TODAY, items: [item()] };
+  const banana = item({ name: "Banana" });
+  const milk = item({ name: "Milk" });
+
+  it("adds the food to the title and the person's words, and stays the same meal", () => {
+    const rows = [{ item: item() }, { item: banana, added: "banana and milk" }, { item: milk, added: "banana and milk" }];
+    expect(withItems(logged, rows)).toEqual({
+      ...logged, title: "Dal, rice, Banana, Milk", raw_text: "dal rice, banana and milk", items: [item(), banana, milk],
+    });
+  });
+
+  it("leaves the title and words alone when nothing was added", () => {
+    expect(withItems(logged, [{ item: milk }])).toEqual({ ...logged, items: [milk] });
+  });
+
+  it("drops the old title when none of the original food is left", () => {
+    expect(withItems(logged, [{ item: banana, added: "banana" }]).title).toBe("Banana");
+  });
+
+  it("stays within what can be saved", () => {
+    const long = { ...logged, id: undefined, eaten_on: "2026-01-01", title: "a".repeat(200), raw_text: "b".repeat(1000) };
+    expect(mealInputSchema.safeParse(withItems(long, [{ item: item() }, { item: banana, added: "banana" }])).success).toBe(true);
   });
 });
 

@@ -1,11 +1,12 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useId, useState } from "react";
-import type { Result } from "@/app/actions";
+import { useId, useState, type FormEvent } from "react";
+import { analyzeMeal, type Result } from "@/app/actions";
 import { num } from "@/lib/format";
-import { caloriesLookOff, scaleItem, sumTotals, type Nutrient } from "@/lib/nutrition";
-import { MEAL_TYPES, type Item, type MealInput, type MealType } from "@/lib/schemas";
+import { caloriesLookOff, scaleItem, sumTotals, withItems, type EditedItem, type Nutrient } from "@/lib/nutrition";
+import { quickLog, type FoodIndex } from "@/lib/quick-log";
+import { MAX_MEAL_TEXT, MEAL_TYPES, type Item, type MealInput, type MealType } from "@/lib/schemas";
 import { Problem } from "./field";
 import { NumberInput } from "./number-input";
 import { Button } from "./ui/button";
@@ -22,7 +23,7 @@ const FIELDS: { key: Nutrient; label: string; name: string }[] = [
 ];
 
 /** `base` is the item before its weight was changed, so weights scale from the original numbers. */
-type Row = { id: number; item: Item; base: Item };
+type Row = EditedItem & { id: number; base: Item };
 
 export function MealEditor({
   meal,
@@ -31,6 +32,8 @@ export function MealEditor({
   discardLabel,
   onSave,
   onDiscard,
+  foods = null,
+  startAdding = false,
   className,
 }: {
   meal: MealInput;
@@ -39,6 +42,10 @@ export function MealEditor({
   discardLabel: string;
   onSave: (meal: MealInput) => Promise<Result>;
   onDiscard: () => void;
+  /** Foods that can be added without AI. */
+  foods?: FoodIndex | null;
+  /** Opens with the cursor in the box for adding food. */
+  startAdding?: boolean;
   className?: string;
 }) {
   const id = useId();
@@ -47,22 +54,50 @@ export function MealEditor({
   const [rows, setRows] = useState<Row[]>(() => meal.items.map((item, i) => ({ id: i, item, base: item })));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const [addText, setAddText] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [addProblem, setAddProblem] = useState("");
 
-  const totals = sumTotals(rows.map((row) => row.item));
+  const edited = withItems(meal, rows);
+  const totals = sumTotals(edited.items);
 
   const change = (rowId: number, update: (row: Row) => Row) =>
     setRows((current) => current.map((row) => (row.id === rowId ? update(row) : row)));
 
+  /** Only puts the food in the list. Like every other edit here, it's kept by saving the meal. */
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    const text = addText.trim();
+    if (busy || adding || !text) return;
+    setAdding(true);
+    setAddProblem("");
+    try {
+      const quick = foods && quickLog(text, foods, { today, mealType });
+      const result = quick ? { ok: true as const, drafts: [quick] } : await analyzeMeal(text);
+      if (result.ok) {
+        const items = result.drafts.flatMap((draft) => draft.items);
+        setRows((current) => {
+          const next = Math.max(-1, ...current.map((row) => row.id)) + 1;
+          return [...current, ...items.map((item, i) => ({ id: next + i, item, base: item, added: text }))];
+        });
+        setAddText("");
+      } else setAddProblem(result.error);
+    } catch {
+      setAddProblem("Couldn't reach the server. Your text is still here.");
+    }
+    setAdding(false);
+  }
+
   async function save() {
+    if (addText.trim()) return setAddProblem("This isn't in the meal yet. Add it or clear the box, then save.");
     if (!eatenOn || eatenOn > today) return setProblem("Choose today or an earlier date.");
     setBusy(true);
     setProblem("");
     try {
       const result = await onSave({
-        ...meal,
+        ...edited,
         meal_type: mealType,
         eaten_on: eatenOn,
-        items: rows.map((row) => row.item),
       });
       if (!result.ok) setProblem(result.error);
     } catch {
@@ -75,7 +110,7 @@ export function MealEditor({
     <section aria-labelledby={`${id}-title`} className={className}>
       <p className="text-sm text-soft">{heading}</p>
       <h3 id={`${id}-title`} className="display text-2xl leading-tight break-words">
-        {meal.title}
+        {edited.title}
       </h3>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -175,6 +210,37 @@ export function MealEditor({
         {rows.length === 0 && <li className="border-b py-4 text-soft">Every item has been removed.</li>}
       </ul>
 
+      <form onSubmit={add} className="border-b py-4">
+        <label htmlFor={`${id}-add`} className="text-sm font-medium">
+          Add food
+        </label>
+        <div className="mt-1.5 flex items-center gap-3">
+          <input
+            id={`${id}-add`}
+            className="field min-w-0 flex-1 read-only:text-soft"
+            maxLength={MAX_MEAL_TEXT}
+            placeholder="1 banana"
+            autoComplete="off"
+            autoFocus={startAdding}
+            value={addText}
+            readOnly={busy || adding}
+            onChange={(event) => {
+              setAddText(event.target.value);
+              setAddProblem("");
+            }}
+          />
+          <Button type="submit" variant="outline" disabled={busy || adding || !addText.trim()}>
+            {adding ? "Adding…" : "Add"}
+          </Button>
+        </div>
+        <p role="status" className="text-sm text-soft not-empty:mt-2">
+          {adding && "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."}
+        </p>
+        <div className="has-[p]:mt-3 [&>*]:mb-0">
+          <Problem>{addProblem}</Problem>
+        </div>
+      </form>
+
       <div className="flex items-baseline justify-between gap-3 pt-4" aria-live="polite">
         <span className="title">Meal total</span>
         <span className="display text-3xl leading-none">{num(totals.calories)} kcal</span>
@@ -188,7 +254,7 @@ export function MealEditor({
       <div className="mt-4">
         <Problem>{problem}</Problem>
         <div className="flex gap-3">
-          <Button onClick={save} disabled={busy || rows.length === 0}>
+          <Button onClick={save} disabled={busy || adding || rows.length === 0}>
             {busy ? "Saving…" : problem ? "Try saving again" : "Save meal"}
           </Button>
           <Button variant="outline" onClick={onDiscard} disabled={busy}>

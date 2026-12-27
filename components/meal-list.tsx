@@ -5,13 +5,16 @@ import { useState } from "react";
 import { deleteMeal, saveMeal } from "@/app/actions";
 import { num } from "@/lib/format";
 import { caloriesLookOff, mealAgain, type Meal } from "@/lib/nutrition";
+import type { FoodIndex, KnownFood } from "@/lib/quick-log";
 import { MEAL_TYPES } from "@/lib/schemas";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
 import { Button } from "./ui/button";
+import { useFoodIndex } from "./use-food-index";
 
-export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
+export function MealList({ meals, today, known }: { meals: Meal[]; today: string; known: Promise<KnownFood[]> }) {
+  const foods = useFoodIndex(known);
   if (meals.length === 0) {
     return (
       <p className="surface text-soft">Nothing logged for this day yet</p>
@@ -32,7 +35,7 @@ export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
             </h2>
             <ul>
               {group.map((meal) => (
-                <MealRow key={meal.id} meal={meal} today={today} />
+                <MealRow key={meal.id} meal={meal} today={today} foods={foods} />
               ))}
             </ul>
           </section>
@@ -42,8 +45,8 @@ export function MealList({ meals, today }: { meals: Meal[]; today: string }) {
   );
 }
 
-function MealRow({ meal, today }: { meal: Meal; today: string }) {
-  const [mode, setMode] = useState<"view" | "edit" | "again" | "delete">("view");
+function MealRow({ meal, today, foods }: { meal: Meal; today: string; foods: FoodIndex | null }) {
+  const [mode, setMode] = useState<"view" | "add" | "edit" | "again" | "delete">("view");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [savedOn, setSavedOn] = useState<string | null>(null);
@@ -60,14 +63,16 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
     setBusy(false);
   }
 
-  if (mode === "edit" || mode === "again") {
+  if (mode === "add" || mode === "edit" || mode === "again") {
     const again = mode === "again";
     return (
       <li className="border-t py-4">
         <MealEditor
           meal={again ? mealAgain(meal, today) : meal}
           today={today}
-          heading={again ? "Log again" : "Edit meal"}
+          foods={foods}
+          startAdding={mode === "add"}
+          heading={again ? "Log again" : mode === "add" ? "Add to this meal" : "Edit meal"}
           discardLabel="Cancel"
           onSave={async (edited) => {
             const result = await saveMeal(edited);
@@ -142,6 +147,16 @@ function MealRow({ meal, today }: { meal: Meal; today: string }) {
             </div>
           ) : (
             <div className="flex flex-wrap gap-3">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSavedOn(null);
+                  setMode("add");
+                }}
+              >
+                Add items
+              </Button>
               <Button
                 size="sm"
                 variant="outline"
