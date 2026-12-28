@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { dayGap } from "@/lib/deficit";
+import { dayGap, type DayGap } from "@/lib/deficit";
 import { num } from "@/lib/format";
+import { useDay } from "./day-meals";
 import { Level } from "./level";
+
+/** Colors of the food once there is too much of it. Ink stands for a surplus, as it does in the charts. */
+const SHEETS: Partial<Record<DayGap["kind"], string>> = {
+  over: "bg-over text-ink",
+  surplus: "bg-ink text-page",
+};
 
 const DURATION_MS = 800;
 let lastFigure: number | null = null;
@@ -29,26 +36,25 @@ function useCount(value: number): number {
 
 /**
  * The day as a picture. The top edge is maintenance and the bottom is zero.
- * Food rises from below, and the red left above it is the deficit.
+ * Food rises from below, and the red left above it is the deficit. The figure is
+ * what is left of the target today, and the deficit once the day is finished.
  */
 export function GapField({
-  eaten,
-  logged,
   isToday,
   maintenance,
   planned,
   nav,
   children,
 }: {
-  eaten: number;
-  logged: boolean;
   isToday: boolean;
   maintenance: number;
   planned: number;
   nav: ReactNode;
   children: ReactNode;
 }) {
-  const gap = dayGap({ eaten, logged, isToday, maintenance, planned });
+  const { meals, totals } = useDay();
+  const eaten = totals.calories;
+  const gap = dayGap({ eaten, logged: meals.length > 0, isToday, maintenance, planned });
   const figure = useCount(gap.figure ?? 0);
   const target = maintenance - planned;
 
@@ -89,13 +95,12 @@ export function GapField({
 
   return (
     <div className="relative isolate">
-      <section aria-label="Calorie deficit" className="absolute inset-x-0 top-0 h-[26rem] lg:h-full">
+      <section aria-label={isToday ? "Calorie target" : "Calorie deficit"} className="absolute inset-x-0 top-0 h-[26rem] lg:h-full">
         <Level
           remember
           level={gap.level}
           face={face}
-          // Over maintenance there is no red left. Ink stands for the surplus, as it does in the charts.
-          sheetClassName={gap.kind === "surplus" ? "bg-ink text-page" : undefined}
+          sheetClassName={SHEETS[gap.kind]}
           className={`size-full ${gap.kind === "unlogged" ? "bg-fill-strong! text-ink!" : ""}`}
         />
       </section>

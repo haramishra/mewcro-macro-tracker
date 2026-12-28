@@ -1,4 +1,5 @@
 import { formatDate } from "./dates";
+import { dayGap } from "./deficit";
 import { leftOrOver, num } from "./format";
 import type { Totals } from "./nutrition";
 
@@ -50,8 +51,8 @@ export function drawDay(day: DayImage, themed: Element): Promise<Blob> {
 
   const { totals, target, goals, maintenance } = day;
   const calories = Math.round(totals.calories);
-  const deficit = maintenance - calories;
-  const soFar = day.isToday ? " so far" : "";
+  // Only days with meals have a button to save them.
+  const gap = dayGap({ eaten: calories, logged: true, isToday: day.isToday, maintenance, planned: day.planned });
   const [page, red] = [color("background"), color("primary")];
 
   ctx.fillStyle = page;
@@ -63,12 +64,12 @@ export function drawDay(day: DayImage, themed: Element): Promise<Blob> {
     align: "right",
   });
 
-  // The same picture as components/gap-field.tsx: red from maintenance down to what was eaten.
+  // The same picture as components/gap-field.tsx: red from maintenance down to what was eaten, and the same words.
   const [top, bottom] = [76, 440];
-  const surface = top + (bottom - top) * Math.min(1, Math.max(0, deficit / maintenance));
+  const surface = bottom - (bottom - top) * gap.level;
   ctx.fillStyle = red;
   ctx.fillRect(0, top, WIDTH, surface - top);
-  ctx.fillStyle = deficit < 0 ? ink : color("food");
+  ctx.fillStyle = gap.kind === "surplus" ? ink : color(gap.kind === "over" ? "over" : "food");
   ctx.fillRect(0, surface, WIDTH, bottom - surface);
   /** Everything written on it, once in the colors above the surface and once in those below. */
   function face(fill: string, from: number, to: number) {
@@ -76,8 +77,8 @@ export function drawDay(day: DayImage, themed: Element): Promise<Blob> {
     ctx!.beginPath();
     ctx!.rect(0, from, WIDTH, to - from);
     ctx!.clip();
-    text(num(Math.abs(deficit)), PAD - 5, top + 128, 138, { weight: 600, fill });
-    text(deficit < 0 ? `kcal over maintenance${soFar}` : `kcal deficit${soFar}`, PAD, top + 176, 25, { weight: 600, fill });
+    text(num(gap.figure ?? 0), PAD - 5, top + 128, 138, { weight: 600, fill });
+    text(gap.label, PAD, top + 176, 25, { weight: 600, fill });
     text("Maintenance", RIGHT, top + 24, 14, { fill, align: "right" });
     text(num(maintenance), RIGHT, top + 43, 16, { weight: 600, fill, align: "right" });
     if (day.planned > 0) {
@@ -92,7 +93,7 @@ export function drawDay(day: DayImage, themed: Element): Promise<Blob> {
     ctx!.restore();
   }
   face(color("primary-foreground"), top, surface);
-  face(deficit < 0 ? page : ink, surface, bottom);
+  face(gap.kind === "surplus" ? page : ink, surface, bottom);
 
   // The four with a goal
   const rows = [

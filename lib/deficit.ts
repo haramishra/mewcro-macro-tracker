@@ -4,68 +4,113 @@ import { KCAL_PER_KG } from "./plan";
 
 type DeficitDay = { date: string; deficit: number };
 
-/** What a day's deficit comes to, in words and as a level. `level` is the share of maintenance eaten, 0 to 1. */
+/**
+ * What a day comes to, in words and as a level. Today counts down to the target,
+ * a finished day is a deficit or a surplus. `level` is the share of maintenance
+ * eaten, 0 to 1.
+ */
 export type DayGap = {
-  kind: "planned" | "unlogged" | "deficit" | "surplus";
+  /** `left` and `over` are about the target and only used today. A surplus is over maintenance. */
+  kind: "left" | "over" | "surplus" | "deficit" | "unlogged";
   figure: number | null;
   label: string;
   note: string;
   level: number;
 };
 
-export function dayGap(day: {
+type Day = {
   eaten: number;
   logged: boolean;
   isToday: boolean;
   maintenance: number;
   planned: number;
-}): DayGap {
-  const { logged, isToday, maintenance, planned } = day;
+};
+
+export function dayGap(day: Day): DayGap {
   const eaten = Math.round(day.eaten);
+  return day.isToday ? openDay({ ...day, eaten }) : finishedDay({ ...day, eaten });
+}
+
+function openDay({ eaten, logged, maintenance, planned }: Day): DayGap {
   const target = maintenance - planned;
+  const left = target - eaten;
   const deficit = maintenance - eaten;
-  const soFar = isToday ? " so far" : "";
+  const level = Math.min(1, eaten / maintenance);
 
   if (!logged) {
-    return isToday
-      ? {
-          kind: "planned",
-          figure: planned,
-          label: "kcal deficit planned today",
-          note: `Eat up to ${num(target)} kcal to reach it.`,
-          level: 0,
-        }
-      : {
-          kind: "unlogged",
-          figure: null,
-          label: "Nothing logged",
-          note: "Days without meals are left out of your totals.",
-          level: 0,
-        };
+    return {
+      kind: "left",
+      figure: target,
+      label: "kcal left today",
+      note: `That's your whole target${planned > 0 ? `, for a deficit of ${num(planned)}` : ""}.`,
+      level: 0,
+    };
+  }
+  if (left >= 0) {
+    return {
+      kind: "left",
+      figure: left,
+      label: "kcal left today",
+      note:
+        left === 0
+          ? `You've reached your ${num(target)} kcal target.`
+          : `Your target is ${num(target)} kcal${planned > 0 ? `, for a deficit of ${num(planned)}` : ""}.`,
+      level,
+    };
+  }
+  // Still counted from the target, so the figure never drops when more is eaten.
+  const over = { figure: -left, label: "kcal over target", level };
+  if (deficit < 0) {
+    return {
+      ...over,
+      kind: "surplus",
+      note: `${planned > 0 ? num(-deficit) : "All"} of it is over maintenance, so today is a surplus.`,
+    };
+  }
+  return {
+    ...over,
+    kind: "over",
+    note:
+      deficit === 0
+        ? "That's all of your maintenance, so there is no deficit left."
+        : `Still a deficit of ${num(deficit)}, but short of your planned ${num(planned)}.`,
+  };
+}
+
+function finishedDay({ eaten, logged, maintenance, planned }: Day): DayGap {
+  const deficit = maintenance - eaten;
+
+  if (!logged) {
+    return {
+      kind: "unlogged",
+      figure: null,
+      label: "Nothing logged",
+      note: "Days without meals are left out of your totals.",
+      level: 0,
+    };
   }
   if (deficit < 0) {
     return {
       kind: "surplus",
       figure: -deficit,
-      label: `kcal over maintenance${soFar}`,
-      note: `Your target ${isToday ? "is" : "was"} ${num(target)} kcal.`,
+      label: "kcal over maintenance",
+      note: `Your target was ${num(maintenance - planned)} kcal.`,
       level: 1,
     };
   }
   return {
     kind: "deficit",
     figure: deficit,
-    label: `kcal deficit${soFar}`,
+    label: "kcal deficit",
     note: note(),
     level: eaten / maintenance,
   };
 
   function note() {
     // The same cut-off as usableDays.
-    if (!isToday && eaten < 0.5 * maintenance) return "Under half of maintenance, so this day isn't counted.";
+    if (eaten < 0.5 * maintenance) return "Under half of maintenance, so this day isn't counted.";
     const beyond = deficit - planned;
-    if (isToday && beyond > 0) return `You can eat ${num(beyond)} more and still keep your planned ${num(planned)}.`;
-    if (Math.abs(beyond) <= (isToday ? 0 : 50)) return `Right on your planned ${num(planned)}.`;
+    if (Math.abs(beyond) <= 50) return `Right on your planned ${num(planned)}.`;
     return `${num(Math.abs(beyond))} ${beyond > 0 ? "more than" : "short of"} your planned ${num(planned)}.`;
   }
 }

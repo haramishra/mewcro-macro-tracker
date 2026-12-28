@@ -51,7 +51,7 @@ export function Level({
         ref={sheet}
         aria-hidden
         inert
-        className={`level-sheet pointer-events-none absolute inset-0 ${sheetClassName}`}
+        className={`level-sheet pointer-events-none absolute inset-0 transition-colors duration-300 motion-reduce:transition-none ${sheetClassName}`}
         style={{ "--level": level } as CSSProperties}
       >
         {face}

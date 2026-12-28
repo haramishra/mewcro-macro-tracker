@@ -1,23 +1,44 @@
+"use client";
+
 import Link from "next/link";
-import { getCaloriesSince } from "@/lib/data";
 import { addDays, dateRange, formatDate, shortDate } from "@/lib/dates";
 import { num, plural } from "@/lib/format";
+import { changeDay } from "@/lib/optimistic";
 import { calorieTarget } from "@/lib/plan";
-import { caloriesByDay, mondayOf, weekSoFar, weekSummary } from "@/lib/progress";
+import { mondayOf, weekSoFar, weekSummary } from "@/lib/progress";
 import type { Profile } from "@/lib/schemas";
+import { useDay } from "./day-meals";
 import { Seen } from "./seen";
 
 /** Room above maintenance for the days that went over it. */
 const HEADROOM = 1.3;
 
 /** The week of the day on screen, one vessel a day. Each one opens its day. */
-export async function WeekStrip({ profile, date, today }: { profile: Profile; date: string; today: string }) {
+export function WeekStrip({
+  profile,
+  date,
+  today,
+  saved,
+}: {
+  profile: Profile;
+  date: string;
+  today: string;
+  /** Calories by day, from the Monday of that week on. */
+  saved: Map<string, { calories: number }>;
+}) {
+  const { changes } = useDay();
   const monday = mondayOf(date);
   const nextMonday = addDays(monday, 7);
   const isCurrent = today < nextMonday;
   // Finished days are the ones before this.
   const until = isCurrent ? today : nextMonday;
-  const byDay = caloriesByDay(await getCaloriesSince(monday));
+  const dates = dateRange(monday, addDays(monday, 6));
+  const byDay = new Map(
+    dates.flatMap((day) => {
+      const eaten = changeDay(saved.get(day), changes, day, ["calories"]);
+      return eaten ? [[day, eaten] as const] : [];
+    })
+  );
   const { maintenance_calories: maintenance, deficit_calories: planned } = profile;
   const week = weekSoFar({
     byDay,
@@ -54,7 +75,7 @@ export async function WeekStrip({ profile, date, today }: { profile: Profile; da
       </div>
       <Seen>
         <ol className="grid grid-cols-7 gap-1.5 sm:gap-3">
-          {dateRange(monday, addDays(monday, 6)).map((day, i) => (
+          {dates.map((day, i) => (
             <li key={day}>
               <Vessel
                 date={day}

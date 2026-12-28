@@ -44,6 +44,7 @@
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
   --color-food: var(--food);
+  --color-over: var(--over);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-popover: var(--popover);
@@ -86,6 +87,8 @@
   --carbs: oklch(0.76 0.148 74);
   --fat: oklch(0.56 0.13 335);
   --fiber: oklch(0.58 0.12 150);
+  /* Food on a day that went over the target. The one use of turmeric outside macros. */
+  --over: var(--carbs);
   --radius: 0.75rem;
 }
 

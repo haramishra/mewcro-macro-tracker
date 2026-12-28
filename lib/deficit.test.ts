@@ -7,20 +7,57 @@ const days = (...deficits: number[]) => deficits.map((deficit, i) => ({ date: ad
 const total = (tanks: ReturnType<typeof fillTanks>) => tanks.flat().reduce((sum, slab) => sum + slab.to - slab.from, 0);
 
 describe("dayGap", () => {
-  it("says how much is left to eat today", () => {
-    const gap = dayGap({ ...plan, eaten: 1060, isToday: true });
+  const today = (eaten: number, planned = 500) => dayGap({ ...plan, planned, eaten, isToday: true });
+
+  it("says how much of today's target is left", () => {
+    const gap = today(1060);
     expect(gap).toMatchObject({
-      kind: "deficit",
-      figure: 1240,
-      label: "kcal deficit so far",
+      kind: "left",
+      figure: 740,
+      label: "kcal left today",
+      note: "Your target is 1,800 kcal, for a deficit of 500.",
     });
-    expect(gap.note).toBe("You can eat 740 more and still keep your planned 500.");
     expect(gap.level).toBeCloseTo(1060 / 2300);
   });
 
-  it("says how far short a day is", () => {
-    expect(dayGap({ ...plan, eaten: 2000, isToday: true }).note).toBe("200 short of your planned 500.");
-    expect(dayGap({ ...plan, eaten: 1800, isToday: true }).note).toBe("Right on your planned 500.");
+  it("has nothing left exactly on the target, and is over 1 kcal later", () => {
+    expect(today(1800)).toMatchObject({ kind: "left", figure: 0, note: "You've reached your 1,800 kcal target." });
+    expect(today(1800.4)).toMatchObject({ kind: "left", figure: 0 });
+    expect(today(1801)).toMatchObject({ kind: "over", figure: 1, label: "kcal over target" });
+  });
+
+  it("says that a day over the target can still be a deficit", () => {
+    expect(today(1920)).toMatchObject({
+      kind: "over",
+      figure: 120,
+      note: "Still a deficit of 380, but short of your planned 500.",
+    });
+  });
+
+  it("is a surplus only above maintenance, and keeps counting from the target", () => {
+    expect(today(2300)).toMatchObject({
+      kind: "over",
+      figure: 500,
+      note: "That's all of your maintenance, so there is no deficit left.",
+      level: 1,
+    });
+    expect(today(2301)).toMatchObject({
+      kind: "surplus",
+      figure: 501,
+      label: "kcal over target",
+      note: "1 of it is over maintenance, so today is a surplus.",
+      level: 1,
+    });
+  });
+
+  it("goes straight to a surplus when no deficit is planned", () => {
+    expect(today(2000, 0)).toMatchObject({ kind: "left", figure: 300, note: "Your target is 2,300 kcal." });
+    expect(today(2300, 0)).toMatchObject({ kind: "left", figure: 0, level: 1 });
+    expect(today(2320, 0)).toMatchObject({
+      kind: "surplus",
+      figure: 20,
+      note: "All of it is over maintenance, so today is a surplus.",
+    });
   });
 
   it("compares a finished day with the plan, give or take 50", () => {
@@ -33,17 +70,25 @@ describe("dayGap", () => {
     expect(dayGap({ ...plan, eaten: 1150, isToday: false }).note).not.toContain("isn't counted");
   });
 
-  it("turns into a surplus above maintenance", () => {
+  it("turns a finished day into a surplus above maintenance", () => {
     expect(dayGap({ ...plan, eaten: 2300, isToday: false }).kind).toBe("deficit");
     expect(dayGap({ ...plan, eaten: 2620, isToday: false })).toMatchObject({
       kind: "surplus",
       figure: 320,
+      label: "kcal over maintenance",
       level: 1,
     });
   });
 
-  it("never shows an empty day as a huge deficit", () => {
-    expect(dayGap({ ...plan, eaten: 0, logged: false, isToday: true })).toMatchObject({ kind: "planned", figure: 500 });
+  it("starts today with the whole target, and shows no figure for an empty past day", () => {
+    const empty = { ...plan, eaten: 0, logged: false, isToday: true };
+    expect(dayGap(empty)).toMatchObject({
+      kind: "left",
+      figure: 1800,
+      note: "That's your whole target, for a deficit of 500.",
+      level: 0,
+    });
+    expect(dayGap({ ...empty, planned: 0 })).toMatchObject({ figure: 2300, note: "That's your whole target." });
     expect(dayGap({ ...plan, eaten: 0, logged: false, isToday: false })).toMatchObject({
       kind: "unlogged",
       figure: null,

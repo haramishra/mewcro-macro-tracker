@@ -2,12 +2,14 @@
 
 import { Suspense, use, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { analyzeMeal, deleteMeal, saveMeal } from "@/app/actions";
+import { analyzeMeal } from "@/app/actions";
 import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
-import { mealAgain, sumTotals, type RecentMeal } from "@/lib/nutrition";
+import { mealAgain, sumTotals, type Meal, type RecentMeal } from "@/lib/nutrition";
+import { asMeal, newMealId } from "@/lib/optimistic";
 import { quickLog, type KnownFood } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, type MealInput } from "@/lib/schemas";
+import { useDay } from "./day-meals";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
@@ -20,7 +22,9 @@ const DAYS = ["Today", "Yesterday"] as const;
 /** Where meals waiting for review go, under the day's picture. The box itself is too narrow for them. */
 export const REVIEW_ID = "meals-to-review";
 
-type Draft = { id: number; meal: MealInput; again?: boolean };
+/** `id` becomes the meal's. `position` is among the meals read from `typed`, which a recent meal doesn't have. */
+type Draft = { id: string; meal: MealInput; position: number; typed?: string; problem?: string };
+type Undo = { meal: Meal; text: string };
 
 export function LogBox({
   viewedDate,
@@ -37,11 +41,13 @@ export function LogBox({
   const [day, setDay] = useState<(typeof DAYS)[number]>("Today");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [reviewCount, setReviewCount] = useState(0);
-  const [doing, setDoing] = useState<"logging" | "undoing" | "asking AI" | null>(null);
-  const busy = doing !== null;
+  const [busy, setBusy] = useState(false);
+  /** Meals already on screen that the server hasn't confirmed. */
+  const [saving, setSaving] = useState(0);
   const [problem, setProblem] = useState("");
   const [savedOn, setSavedOn] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ id: string; text: string } | null>(null);
+  const [undo, setUndo] = useState<Undo | null>(null);
+  const { add, remove } = useDay();
   const foods = useFoodIndex(known);
 
   const reviewing = drafts.length > 0;
@@ -75,86 +81,91 @@ export function LogBox({
     else analyze();
   }
 
+  /** The meal shows and the box is free for the next one before the server has answered. */
   async function logQuick(meal: MealInput) {
     if (busy || reviewing) return;
-    setDoing("logging");
+    const id = newMealId();
     clearStatus();
-    try {
-      const result = await saveMeal(meal);
-      if (result.ok) {
-        setText("");
-        setSavedOn(meal.eaten_on);
-        setUndo({ id: result.id, text });
-      } else setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. Your text is still here.");
+    setText("");
+    setSaving((count) => count + 1);
+    const result = await add(meal, id);
+    setSaving((count) => count - 1);
+    if (result.ok) {
+      setSavedOn(meal.eaten_on);
+      setUndo({ meal: asMeal(meal, id), text });
+    } else {
+      // Anything typed since then stays, so the message says which meal it was.
+      setText((current) => current || text);
+      setProblem(`"${meal.title}" isn't logged. ${result.error}`);
     }
-    setDoing(null);
   }
 
-  async function undoQuick({ id, text: typed }: { id: string; text: string }) {
+  async function undoQuick(undone: Undo) {
     if (busy) return;
-    setDoing("undoing");
-    setProblem("");
-    try {
-      const result = await deleteMeal(id);
-      if (result.ok) {
-        clearStatus();
-        // Anything typed since then stays.
-        setText((current) => current || typed);
-      } else setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. The meal is still logged.");
-    }
-    setDoing(null);
+    clearStatus();
+    // Anything typed since then stays.
+    setText((current) => current || undone.text);
+    const result = await remove(undone.meal);
+    if (result.ok) return;
+    setText((current) => (current === undone.text ? "" : current));
+    setProblem(result.error);
+    setUndo(undone);
   }
 
   async function analyze() {
     if (busy || reviewing || !text.trim()) return;
-    setDoing("asking AI");
+    setBusy(true);
     clearStatus();
     try {
       const result = await analyzeMeal(text);
       // On "Today" the text can still name another day, such as "Monday's lunch".
       if (result.ok) {
         const yesterday = addDays(todayIso(), -1);
-        setDrafts(
-          result.drafts.map((meal, id) => ({
-            id,
-            meal: day === "Yesterday" ? { ...meal, eaten_on: yesterday } : meal,
-          }))
-        );
+        const read = result.drafts.map((meal, position) => ({
+          id: newMealId(),
+          position,
+          typed: text,
+          meal: day === "Yesterday" ? { ...meal, eaten_on: yesterday } : meal,
+        }));
+        // A draft that couldn't be saved may have come back in the meantime.
+        setDrafts((current) => [...current, ...read]);
         setReviewCount(result.drafts.length);
       } else setProblem(result.error);
     } catch {
       setProblem("Couldn't reach the server. Your text is still here.");
     }
-    setDoing(null);
+    setBusy(false);
   }
 
   function logAgain(meal: RecentMeal) {
     clearStatus();
     setDrafts([
       {
-        id: 0,
+        id: newMealId(),
+        position: 0,
         meal: mealAgain(meal, day === "Yesterday" ? addDays(today, -1) : today),
-        again: true,
       },
     ]);
   }
 
-  const removeDraft = (id: number) => setDrafts((current) => current.filter((draft) => draft.id !== id));
+  const removeDraft = (id: string) => setDrafts((current) => current.filter((draft) => draft.id !== id));
 
-  async function save({ id, again }: Draft, meal: MealInput) {
-    const result = await saveMeal(meal);
-    if (result.ok) {
-      removeDraft(id);
-      // The text is locked until every draft is dealt with, so this can't lose a meal still in review.
-      // A recent meal didn't come from the text, so anything typed stays.
-      if (!again) setText("");
-      setSavedOn(meal.eaten_on);
+  /** Closes the draft right away. It comes back with its edits if it can't be saved. */
+  async function save(draft: Draft, meal: MealInput) {
+    const { id, typed } = draft;
+    clearStatus();
+    removeDraft(id);
+    // The text is locked until every draft is dealt with, so this can't lose a meal still in review.
+    // A recent meal didn't come from the text, so anything typed stays.
+    if (typed !== undefined) setText((current) => (current === typed ? "" : current));
+    setSaving((count) => count + 1);
+    const result = await add(meal, id);
+    setSaving((count) => count - 1);
+    if (result.ok) setSavedOn(meal.eaten_on);
+    else {
+      if (typed !== undefined) setText((current) => current || typed);
+      setDrafts((current) => [...current, { ...draft, meal, problem: result.error }]);
     }
-    return result;
   }
 
   return (
@@ -210,15 +221,13 @@ export function LogBox({
           {!reviewing && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button type="submit" disabled={busy || !text.trim()}>
-                {doing === "asking AI"
+                {busy
                   ? "Working it out…"
-                  : doing === "logging"
-                    ? "Logging…"
-                    : quick
-                      ? `Log ${num(sumTotals(quick.items).calories)} kcal`
-                      : problem
-                        ? "Try again"
-                        : "Work it out"}
+                  : quick
+                    ? `Log ${num(sumTotals(quick.items).calories)} kcal`
+                    : problem
+                      ? "Try again"
+                      : "Work it out"}
               </Button>
               {quick && !busy && (
                 <>
@@ -227,7 +236,7 @@ export function LogBox({
                     size="text"
                     onClick={() => {
                       clearStatus();
-                      setDrafts([{ id: 0, meal: quick }]);
+                      setDrafts([{ id: newMealId(), position: 0, typed: text, meal: quick }]);
                       setReviewCount(1);
                     }}
                   >
@@ -239,10 +248,10 @@ export function LogBox({
                 </>
               )}
               <p role="status" className="text-sm text-soft">
-                {doing === "undoing" ? (
-                  "Undoing…"
-                ) : doing === "logging" ? null : busy ? (
+                {busy ? (
                   "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."
+                ) : saving > 0 ? (
+                  "Saving…"
                 ) : savedOn && savedOn !== viewedDate ? (
                   <SavedElsewhere date={savedOn} today={today} />
                 ) : savedOn ? (
@@ -254,7 +263,7 @@ export function LogBox({
                   </span>
                 )}
               </p>
-              {undo && !busy && (
+              {undo && !busy && saving === 0 && (
                 <Button variant="link" size="text" onClick={() => undoQuick(undo)}>
                   Undo
                 </Button>
@@ -282,14 +291,18 @@ export function LogBox({
                 today={today}
                 foods={foods}
                 heading={
-                  draft.again
+                  draft.typed === undefined
                     ? "Log again"
                     : reviewCount > 1
-                      ? `Meal ${draft.id + 1} of ${reviewCount}. Review and save each one.`
+                      ? `Meal ${draft.position + 1} of ${reviewCount}. Review and save each one.`
                       : "Review before saving"
                 }
-                discardLabel={draft.again ? "Cancel" : "Discard"}
-                onSave={(edited) => save(draft, edited)}
+                discardLabel={draft.typed === undefined ? "Cancel" : "Discard"}
+                initialProblem={draft.problem}
+                onSave={async (edited) => {
+                  save(draft, edited);
+                  return { ok: true };
+                }}
                 onDiscard={() => removeDraft(draft.id)}
               />
             ))}

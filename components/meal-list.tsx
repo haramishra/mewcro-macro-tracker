@@ -2,18 +2,20 @@
 
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { deleteMeal, saveMeal } from "@/app/actions";
 import { num } from "@/lib/format";
 import { caloriesLookOff, mealAgain, type Meal } from "@/lib/nutrition";
+import { newMealId } from "@/lib/optimistic";
 import type { FoodIndex, KnownFood } from "@/lib/quick-log";
-import { MEAL_TYPES } from "@/lib/schemas";
+import { MEAL_TYPES, type MealInput } from "@/lib/schemas";
+import { useDay } from "./day-meals";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
 import { Button } from "./ui/button";
 import { useFoodIndex } from "./use-food-index";
 
-export function MealList({ meals, today, known }: { meals: Meal[]; today: string; known: Promise<KnownFood[]> }) {
+export function MealList({ today, known }: { today: string; known: Promise<KnownFood[]> }) {
+  const { meals } = useDay();
   const foods = useFoodIndex(known);
   if (meals.length === 0) {
     return (
@@ -47,42 +49,48 @@ export function MealList({ meals, today, known }: { meals: Meal[]; today: string
 
 function MealRow({ meal, today, foods }: { meal: Meal; today: string; foods: FoodIndex | null }) {
   const [mode, setMode] = useState<"view" | "add" | "edit" | "again" | "delete">("view");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
+  const { add, edit, remove, rejections, reject } = useDay();
+  const rejection = rejections[meal.id];
   const [savedOn, setSavedOn] = useState<string | null>(null);
 
-  async function remove() {
-    setBusy(true);
-    setProblem("");
-    try {
-      const result = await deleteMeal(meal.id);
-      if (!result.ok) setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. The meal wasn't deleted.");
-    }
-    setBusy(false);
+  async function removeRow() {
+    setMode("view");
+    reject(meal.id, null);
+    const result = await remove(meal);
+    if (!result.ok) reject(meal.id, { error: result.error });
   }
 
-  if (mode === "add" || mode === "edit" || mode === "again") {
-    const again = mode === "again";
+  /** Closes the editor right away. It comes back with the edits if they can't be saved. */
+  async function save(edited: MealInput, newId?: string) {
+    setMode("view");
+    reject(meal.id, null);
+    const result = await (newId ? add(edited, newId) : edit(meal, edited));
+    if (!result.ok) reject(meal.id, { error: result.error, edited, newId });
+    else if (newId) setSavedOn(edited.eaten_on);
+  }
+
+  const rejected = rejection?.edited;
+  if (rejected || mode === "add" || mode === "edit" || mode === "again") {
+    const again = rejected ? rejection.newId !== undefined : mode === "again";
     return (
       <li className="border-t py-4">
         <MealEditor
-          meal={again ? mealAgain(meal, today) : meal}
+          key={rejected ? "rejected" : mode}
+          meal={rejected ?? (again ? mealAgain(meal, today) : meal)}
           today={today}
           foods={foods}
+          initialProblem={rejection?.error}
           startAdding={mode === "add"}
           heading={again ? "Log again" : mode === "add" ? "Add to this meal" : "Edit meal"}
           discardLabel="Cancel"
           onSave={async (edited) => {
-            const result = await saveMeal(edited);
-            if (result.ok) {
-              setMode("view");
-              if (again) setSavedOn(edited.eaten_on);
-            }
-            return result;
+            save(edited, again ? (rejection?.newId ?? newMealId()) : undefined);
+            return { ok: true };
           }}
-          onDiscard={() => setMode("view")}
+          onDiscard={() => {
+            setMode("view");
+            reject(meal.id, null);
+          }}
         />
       </li>
     );
@@ -138,10 +146,10 @@ function MealRow({ meal, today, foods }: { meal: Meal; today: string; foods: Foo
           {mode === "delete" ? (
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-semibold">Delete this meal?</span>
-              <Button size="sm" disabled={busy} onClick={remove}>
-                {busy ? "Deleting…" : "Delete"}
+              <Button size="sm" onClick={removeRow}>
+                Delete
               </Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => setMode("view")}>
+              <Button size="sm" variant="outline" onClick={() => setMode("view")}>
                 Keep it
               </Button>
             </div>
@@ -182,9 +190,10 @@ function MealRow({ meal, today, foods }: { meal: Meal; today: string; foods: Foo
               </Button>
             </div>
           )}
-          <Problem>{problem}</Problem>
         </div>
       </details>
+      {/* Outside the details, which are closed again when a deleted meal comes back. */}
+      <Problem>{rejection?.error}</Problem>
       {savedOn && savedOn !== meal.eaten_on && (
         <p role="status" className="pb-3 pl-4 text-sm text-soft">
           <SavedElsewhere date={savedOn} today={today} />

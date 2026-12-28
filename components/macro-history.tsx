@@ -2,14 +2,24 @@
 
 import { useState } from "react";
 import { Key, MacroBars, type ChartDay } from "@/components/charts";
+import { useDay } from "@/components/day-meals";
 import { Seen } from "@/components/seen";
 import { Segments } from "@/components/segments";
+import type { Macros } from "@/lib/nutrition";
+import { changeDay } from "@/lib/optimistic";
 
 const RANGES = [7, 30, 90];
+const MACROS = ["protein_g", "carbs_g", "fat_g"] as const;
+
 /** The macro chart from Trends, with its own range. `data` is the 90 days before today, then today. */
 export function MacroHistory({ data }: { data: ChartDay[] }) {
   const [range, setRange] = useState(7);
-  const shown = data.slice(-(range + 1));
+  const { changes } = useDay();
+  const shown = data.slice(-(range + 1)).map(({ date, isToday, ...macros }) => ({
+    date,
+    isToday,
+    ...changeDay(macros.protein_g === undefined ? undefined : (macros as Macros), changes, date, MACROS),
+  }));
   const hasData = shown.some((day) => day.protein_g !== undefined);
 
   return (

@@ -34,6 +34,7 @@ export function MealEditor({
   onDiscard,
   foods = null,
   startAdding = false,
+  initialProblem = "",
   className,
 }: {
   meal: MealInput;
@@ -46,6 +47,8 @@ export function MealEditor({
   foods?: FoodIndex | null;
   /** Opens with the cursor in the box for adding food. */
   startAdding?: boolean;
+  /** Why the last save failed, when the editor closed before the answer came. */
+  initialProblem?: string;
   className?: string;
 }) {
   const id = useId();
@@ -53,7 +56,7 @@ export function MealEditor({
   const [eatenOn, setEatenOn] = useState(meal.eaten_on);
   const [rows, setRows] = useState<Row[]>(() => meal.items.map((item, i) => ({ id: i, item, base: item })));
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState(initialProblem);
   const [addText, setAddText] = useState("");
   const [adding, setAdding] = useState(false);
   const [addProblem, setAddProblem] = useState("");

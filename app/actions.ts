@@ -13,8 +13,6 @@ import { createClient } from "@/lib/supabase/server";
 
 type Failure = { ok: false; error: string };
 export type Result = { ok: true } | Failure;
-/** The id is there to undo it. */
-export type SaveMealResult = { ok: true; id: string } | Failure;
 export type AnalyzeResult = { ok: true; drafts: MealInput[] } | Failure;
 
 const SIGNED_OUT: Failure = { ok: false, error: "You're signed out. Open the login page in another tab, sign in, then try again here." };
@@ -61,23 +59,30 @@ export async function analyzeMeal(text: string): Promise<AnalyzeResult> {
   }
 }
 
-/** Creates a meal, or updates it when it has an id. Totals always come from the items. */
-export async function saveMeal(input: MealInput): Promise<SaveMealResult> {
+/**
+ * Updates the meal when the input has an id, creates one otherwise. Totals always come from the items.
+ * A new meal can bring its own id, so sending it again after a lost answer doesn't log it twice.
+ */
+export async function saveMeal(input: MealInput, newId?: string): Promise<Result> {
   const session = await signedIn();
   if (!session) return SIGNED_OUT;
   const parsed = mealInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
+
+  if (newId !== undefined && !z.uuid().safeParse(newId).success) return fail("Couldn't save the meal. Try again.");
 
   const { id, ...meal } = parsed.data;
   const row = { ...meal, ...sumTotals(meal.items) };
   const meals = session.supabase.from("meals");
   const { data, error } = id
     ? await meals.update(row).eq("id", id).select("id")
-    : await meals.insert({ ...row, user_id: session.userId }).select("id");
+    : newId
+      ? await meals.upsert({ ...row, id: newId, user_id: session.userId }).select("id")
+      : await meals.insert({ ...row, user_id: session.userId }).select("id");
   if (error) return fail(`Couldn't save the meal: ${error.message}`);
   if (data.length === 0) return fail("That meal no longer exists.");
   refreshEverything();
-  return { ok: true, id: data[0].id };
+  return { ok: true };
 }
 
 export async function deleteMeal(id: string): Promise<Result> {
