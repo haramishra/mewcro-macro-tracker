@@ -5,6 +5,7 @@ import { plural } from "@/lib/format";
 import type { Queued } from "@/lib/local/db";
 import { dropRefused, getOutbox, retryRefused, subscribe } from "@/lib/local/store";
 import { getSyncState, startSync, subscribeSync, sync } from "@/lib/local/sync";
+import { Opening } from "./opening";
 import { Button } from "./ui/button";
 import { useData } from "./use-data";
 
@@ -38,7 +39,12 @@ export function LocalData() {
   }, [state, hasData]);
 
   if (failure) throw failure.error;
-  return <Status state={state} hasData={hasData} />;
+  return (
+    <>
+      <Opening isReady={hasData} isUnreachable={state === "unreachable"} />
+      {hasData && <Status state={state} />}
+    </>
+  );
 }
 
 const nameOf = ({ table, key, row }: Queued) =>
@@ -51,7 +57,7 @@ const nameOf = ({ table, key, row }: Queued) =>
         : `Deleting a ${table === "meals" ? "meal" : "food"}`;
 
 /** Empty while everything is saved everywhere, which is nearly always. */
-function Status({ state, hasData }: { state: ReturnType<typeof getSyncState>; hasData: boolean }) {
+function Status({ state }: { state: ReturnType<typeof getSyncState> }) {
   const outbox = useSyncExternalStore(subscribe, getOutbox, getOutbox);
   const queued = [...outbox.values()];
   const refused = queued.filter((change) => change.problem);
@@ -59,12 +65,11 @@ function Status({ state, hasData }: { state: ReturnType<typeof getSyncState>; ha
 
   let message = "";
   if (state === "unreachable") {
-    message = !hasData
-      ? "Can't reach the server. Connect once to load your data, and after that it works offline."
-      : waiting > 0
+    message =
+      waiting > 0
         ? `Offline. ${plural(waiting, "change")} will sync when you're back.`
         : "Offline. Anything you change is saved on this device.";
-  } else if (state === "signed-out" && hasData) {
+  } else if (state === "signed-out") {
     message = "You're signed out. Changes are saved on this device until you sign in.";
   }
 

@@ -228,6 +228,21 @@
   }
 }
 
+/* The screen while the app opens. It waits before it shows, so opening quickly doesn't flash it. */
+.opening {
+  transition: opacity 200ms ease-out 250ms;
+}
+@starting-style {
+  .opening {
+    opacity: 0;
+  }
+}
+.opening[data-ready] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease-out;
+}
+
 /* Entrances. Each one moves the thing the number is about, from where it is measured. */
 .rise {
   transform-box: fill-box;
