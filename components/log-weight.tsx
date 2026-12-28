@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { saveWeighIn } from "@/app/actions";
+import { saveWeighIn } from "@/lib/local/actions";
 import { Field, Problem } from "./field";
 import { Button } from "./ui/button";
 
@@ -17,17 +17,13 @@ export function LogWeight({ today }: { today: string }) {
     setBusy(true);
     setProblem("");
     setSaved(false);
-    try {
-      const result = await saveWeighIn({ weighed_on: date, weight_kg: Number(weight) });
-      if (result.ok) {
-        setWeight("");
-        setDate(today);
-        setSaved(true);
-      } else {
-        setProblem(result.error);
-      }
-    } catch {
-      setProblem("Couldn't reach the server. The weight wasn't saved.");
+    const result = await saveWeighIn({ weighed_on: date, weight_kg: Number(weight) });
+    if (result.ok) {
+      setWeight("");
+      setDate(today);
+      setSaved(true);
+    } else {
+      setProblem(result.error);
     }
     setBusy(false);
   }

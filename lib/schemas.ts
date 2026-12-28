@@ -96,7 +96,6 @@ export const macroSchema = z.object({ protein_g: grams, carbs_g: grams, fat_g: g
 export const profileSchema = aboutSchema.and(weightSchema).and(energySchema).and(macroSchema);
 
 export const weighInSchema = z.object({
-  id: z.uuid().optional(),
   weighed_on: pastDate,
   weight_kg: between(25, 400, "Enter a weight between 25 and 400 kg"),
 });
@@ -134,4 +133,5 @@ export type MealType = (typeof MEAL_TYPES)[number];
 export type MealInput = z.infer<typeof mealInputSchema>;
 export type Profile = z.infer<typeof profileSchema>;
 export type WeighInInput = z.infer<typeof weighInSchema>;
-export type WeighIn = { id: string; weighed_on: string; weight_kg: number };
+/** There is one per date, so the date is also what identifies it. */
+export type WeighIn = WeighInInput;

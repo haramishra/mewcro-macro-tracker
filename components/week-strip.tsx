@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { addDays, dateRange, formatDate, shortDate } from "@/lib/dates";
 import { num, plural } from "@/lib/format";
-import { changeDay } from "@/lib/optimistic";
 import { calorieTarget } from "@/lib/plan";
 import { mondayOf, weekSoFar, weekSummary } from "@/lib/progress";
 import type { Profile } from "@/lib/schemas";
-import { useDay } from "./day-meals";
+import { HereLink } from "./here-link";
 import { Seen } from "./seen";
 
 /** Room above maintenance for the days that went over it. */
@@ -18,27 +16,20 @@ export function WeekStrip({
   profile,
   date,
   today,
-  saved,
+  eaten: byDay,
 }: {
   profile: Profile;
   date: string;
   today: string;
-  /** Calories by day, from the Monday of that week on. */
-  saved: Map<string, { calories: number }>;
+  /** Calories by day. */
+  eaten: Map<string, { calories: number }>;
 }) {
-  const { changes } = useDay();
   const monday = mondayOf(date);
   const nextMonday = addDays(monday, 7);
   const isCurrent = today < nextMonday;
   // Finished days are the ones before this.
   const until = isCurrent ? today : nextMonday;
   const dates = dateRange(monday, addDays(monday, 6));
-  const byDay = new Map(
-    dates.flatMap((day) => {
-      const eaten = changeDay(saved.get(day), changes, day, ["calories"]);
-      return eaten ? [[day, eaten] as const] : [];
-    })
-  );
   const { maintenance_calories: maintenance, deficit_calories: planned } = profile;
   const week = weekSoFar({
     byDay,
@@ -182,7 +173,7 @@ function Vessel({
       ? "nothing logged"
       : `${num(Math.abs(deficit))} kcal ${deficit < 0 ? "surplus" : "deficit"}${state === "open" ? " so far" : state === "left out" ? ", not counted" : ""}`;
   return (
-    <Link
+    <HereLink
       href={href}
       aria-label={`${shortDate(date)}, ${said}`}
       aria-current={isShown ? "date" : undefined}
@@ -190,6 +181,6 @@ function Vessel({
     >
       {picture}
       {words}
-    </Link>
+    </HereLink>
   );
 }

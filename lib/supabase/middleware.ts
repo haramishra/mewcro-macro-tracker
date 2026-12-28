@@ -34,9 +34,9 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims()
   const signedIn = Boolean(data?.claims)
   const onLogin = request.nextUrl.pathname === '/login'
-  // Server actions check auth themselves and return a message. A redirect here
-  // would throw away what was typed.
-  const isAction = request.headers.has('next-action')
+  // Server actions and API routes check auth themselves and return a message. A redirect
+  // here would throw away what was typed.
+  const isAction = request.headers.has('next-action') || request.nextUrl.pathname.startsWith('/api/')
 
   // The emailed set-password link lands here signed out, and needs its ?code= kept.
   const isCallback = request.nextUrl.pathname === '/auth/callback'

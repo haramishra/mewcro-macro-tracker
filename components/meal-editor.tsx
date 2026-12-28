@@ -2,8 +2,9 @@
 
 import { ChevronDown } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
-import { analyzeMeal, type Result } from "@/app/actions";
+import { analyzeMeal } from "@/lib/analyze";
 import { num } from "@/lib/format";
+import type { Result } from "@/lib/local/actions";
 import { caloriesLookOff, scaleItem, sumTotals, withItems, type EditedItem, type Nutrient } from "@/lib/nutrition";
 import { quickLog, type FoodIndex } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, MEAL_TYPES, type Item, type MealInput, type MealType } from "@/lib/schemas";
@@ -34,7 +35,6 @@ export function MealEditor({
   onDiscard,
   foods = null,
   startAdding = false,
-  initialProblem = "",
   className,
 }: {
   meal: MealInput;
@@ -47,8 +47,6 @@ export function MealEditor({
   foods?: FoodIndex | null;
   /** Opens with the cursor in the box for adding food. */
   startAdding?: boolean;
-  /** Why the last save failed, when the editor closed before the answer came. */
-  initialProblem?: string;
   className?: string;
 }) {
   const id = useId();
@@ -56,7 +54,7 @@ export function MealEditor({
   const [eatenOn, setEatenOn] = useState(meal.eaten_on);
   const [rows, setRows] = useState<Row[]>(() => meal.items.map((item, i) => ({ id: i, item, base: item })));
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState(initialProblem);
+  const [problem, setProblem] = useState("");
   const [addText, setAddText] = useState("");
   const [adding, setAdding] = useState(false);
   const [addProblem, setAddProblem] = useState("");
@@ -96,16 +94,8 @@ export function MealEditor({
     if (!eatenOn || eatenOn > today) return setProblem("Choose today or an earlier date.");
     setBusy(true);
     setProblem("");
-    try {
-      const result = await onSave({
-        ...edited,
-        meal_type: mealType,
-        eaten_on: eatenOn,
-      });
-      if (!result.ok) setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. Your edits are still here.");
-    }
+    const result = await onSave({ ...edited, meal_type: mealType, eaten_on: eatenOn });
+    if (!result.ok) setProblem(result.error);
     setBusy(false);
   }
 

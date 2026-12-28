@@ -8,7 +8,7 @@ import type { Item, MealInput, MealType } from "./schemas";
  * a text that can be read two ways, gives null, and the text goes to Gemini.
  */
 
-/** A food whose numbers are already known, from the person's own meals or the starter list. */
+/** A food whose numbers are already known, from the person's own meals or the starter list. The starter list is stored in this form. */
 export type KnownFood = {
   /** From foodKey. One food can go by several names. */
   keys: string[];
@@ -177,6 +177,17 @@ function edits(a: string, b: string): number {
 /** Short words are left alone: "pear" and "peas" are one letter apart and both food. */
 function fixTypo(word: string, known: Set<string>): string {
   if (known.has(word) || word.length < 5) return word;
+  let fixed = fixedTypos.get(known);
+  if (!fixed) fixedTypos.set(known, (fixed = new Map()));
+  let answer = fixed.get(word);
+  if (answer === undefined) fixed.set(word, (answer = closestWord(word, known)));
+  return answer;
+}
+
+/** The same words come up in meal after meal, and each search goes through every known word. */
+const fixedTypos = new WeakMap<Set<string>, Map<string, string>>();
+
+function closestWord(word: string, known: Set<string>): string {
   const allowed = word.length < 7 ? 1 : 2;
   const close = [...known]
     .filter((other) => other.length >= 5 && other[0] === word[0] && Math.abs(other.length - word.length) <= allowed)

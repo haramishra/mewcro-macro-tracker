@@ -8,8 +8,8 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
       <div className="surface space-y-4">
         <h1 className="display text-3xl leading-none">Couldn&apos;t load this page</h1>
         <p>
-          The database didn&apos;t answer as expected. If this is a new setup, check that the migration has been run in
-          Supabase.
+          Either the database didn&apos;t answer as expected, or this browser is blocking the storage mewcro keeps your
+          data in. If this is a new setup, check that the migration has been run in Supabase.
         </p>
         <p className="text-sm break-words text-soft">{error.message}</p>
         <Button onClick={() => retry()}>Try again</Button>

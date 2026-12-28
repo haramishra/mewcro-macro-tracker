@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { updateMaintenance } from "@/app/actions";
 import { num } from "@/lib/format";
+import { updateMaintenance } from "@/lib/local/actions";
 import { Problem } from "./field";
 import { Button } from "./ui/button";
 
@@ -13,12 +13,8 @@ export function UpdateMaintenance({ estimate }: { estimate: number }) {
   async function update() {
     setBusy(true);
     setProblem("");
-    try {
-      const result = await updateMaintenance(estimate);
-      if (!result.ok) setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. Nothing was changed.");
-    }
+    const result = await updateMaintenance(estimate);
+    if (!result.ok) setProblem(result.error);
     setBusy(false);
   }
 

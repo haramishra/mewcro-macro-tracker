@@ -1,24 +1,24 @@
 import { applySavedFood, foodToMeal, NUTRIENTS, scaleItem, type Meal } from "./nutrition";
-import { foodKey, readQuantity, type KnownFood } from "./quick-log";
+import { foodKey, readQuantity, type FoodIndex, type KnownFood } from "./quick-log";
 import type { Food, Item } from "./schemas";
-import { staples } from "./staples";
 
 /**
  * Everything that can be logged without AI. For the same name, the label of a saved food
  * comes first, then the numbers last logged, corrections included, then the starter list.
- * Needs meals oldest first, as getMeals returns them.
+ * Needs meals oldest first. Runs after every change to a meal, so it only goes through the
+ * person's own foods and takes the starter list as it is.
  */
-export function knownFoods(meals: Pick<Meal, "items">[], saved: Food[]): KnownFood[] {
-  const known = new Map<string, KnownFood>();
-  for (const { aliases, ...staple } of staples()) {
-    const keys = aliases.map((alias) => foodKey(alias));
-    for (const key of keys) known.set(key, { ...staple, keys: [key] });
-  }
-  const words = new Set([...known.keys()].flatMap((key) => key.split(" ")));
+export function knownFoods(staples: FoodIndex, meals: Pick<Meal, "items">[], saved: Food[]): FoodIndex {
+  const known = new Map(staples.foods);
+  const words = new Set(staples.words);
+  const learned = (key: string, food: KnownFood) => {
+    known.set(key, food);
+    for (const word of key.split(" ")) words.add(word);
+  };
 
   const savedByName = new Map(saved.map((food) => [food.name, food]));
-  for (const [key, items] of loggedItems(meals, words)) {
-    known.set(key, learn(key, items, known.get(key), savedByName.get(items[0].name)));
+  for (const [key, items] of loggedItems(meals, staples.words)) {
+    learned(key, learn(key, items, known.get(key), savedByName.get(items[0].name)));
   }
 
   for (const food of saved) {
@@ -26,7 +26,7 @@ export function knownFoods(meals: Pick<Meal, "items">[], saved: Food[]): KnownFo
     if (!key) continue;
     const serving = foodToMeal(food, "snack", "").items[0];
     const before = known.get(key);
-    known.set(key, {
+    learned(key, {
       keys: [key],
       item: serving,
       units: { ...before?.units, ...servingUnits(food) },
@@ -34,7 +34,7 @@ export function knownFoods(meals: Pick<Meal, "items">[], saved: Food[]): KnownFo
       note: serving.assumption ? `Uses your saved food. ${serving.assumption}` : "Uses your saved food",
     });
   }
-  return [...known.values()];
+  return { foods: known, words };
 }
 
 /** Items by every name they go by, newest first. The person's own words come before the item's name. */

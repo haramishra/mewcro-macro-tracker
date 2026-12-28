@@ -1,8 +1,8 @@
 "use client";
 
 import { ChartColumn, Milk, Settings, TrendingDown, Utensils } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { HereLink } from "./here-link";
 import { LogoMark } from "./logo";
 import { Segments } from "./segments";
 
@@ -35,7 +35,7 @@ export function SiteNav() {
             highlight="rounded-full! max-sm:rounded-[1.125rem]! bg-fill-strong"
           >
             {LINKS.map(({ href, label, Icon }) => (
-              <Link
+              <HereLink
                 key={href}
                 href={href}
                 transitionTypes={["screen"]}
@@ -44,7 +44,7 @@ export function SiteNav() {
               >
                 <Icon aria-hidden className="size-5 sm:hidden" />
                 {label}
-              </Link>
+              </HereLink>
             ))}
           </Segments>
         </nav>

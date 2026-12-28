@@ -1,16 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { deleteFood, saveFood, saveMeal } from "@/app/actions";
 import { mealTypeAt } from "@/lib/dates";
 import { num } from "@/lib/format";
+import { deleteFood, saveFood, saveMeal } from "@/lib/local/actions";
 import { foodToMeal } from "@/lib/nutrition";
 import { foodSchema, type Food, type FoodInput, type MealInput } from "@/lib/schemas";
 import { Field, Problem } from "./field";
+import { HereLink } from "./here-link";
+import { Loading } from "./loading";
 import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
 import { Button } from "./ui/button";
+import { useData, useToday } from "./use-data";
 
 type Key = Exclude<keyof FoodInput, "id">;
 type Draft = Record<Key, string>;
@@ -61,7 +63,21 @@ const toInput = (draft: Draft, id?: string): FoodInput => ({
   sodium_mg: optional(draft.sodium_mg),
 });
 
-export function FoodList({ foods, today, intro }: { foods: Food[]; today: string; intro: ReactNode }) {
+export function FoodList({ intro }: { intro: ReactNode }) {
+  const data = useData();
+  if (!data) {
+    return (
+      <>
+        {intro}
+        <Loading />
+      </>
+    );
+  }
+  return <Foods foods={data.foods} intro={intro} />;
+}
+
+function Foods({ foods, intro }: { foods: Food[]; intro: ReactNode }) {
+  const today = useToday();
   const [adding, setAdding] = useState(false);
   return (
     <div className="space-y-5">
@@ -98,12 +114,8 @@ function FoodRow({ food, today }: { food: Food; today: string }) {
   async function remove() {
     setBusy(true);
     setProblem("");
-    try {
-      const result = await deleteFood(food.id);
-      if (!result.ok) setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. The food wasn't deleted.");
-    }
+    const result = await deleteFood(food.id);
+    if (!result.ok) setProblem(result.error);
     setBusy(false);
   }
 
@@ -191,9 +203,9 @@ function FoodRow({ food, today }: { food: Food; today: string }) {
           {savedOn === today ? (
             <>
               Saved to{" "}
-              <Link className="underline" href="/">
+              <HereLink className="underline" href="/">
                 Today
-              </Link>
+              </HereLink>
             </>
           ) : (
             <SavedElsewhere date={savedOn} today={today} />
@@ -249,13 +261,9 @@ function FoodForm({ food, onDone }: { food?: Food; onDone: () => void }) {
     }
     setBusy(true);
     setProblem("");
-    try {
-      const result = await saveFood(parsed.data);
-      if (result.ok) return onDone();
-      setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. Your entries are still here.");
-    }
+    const result = await saveFood(parsed.data);
+    if (result.ok) return onDone();
+    setProblem(result.error);
     setBusy(false);
   }
 

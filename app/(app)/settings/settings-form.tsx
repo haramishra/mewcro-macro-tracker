@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { updateProfile } from "@/app/actions";
 import { Field, Problem } from "@/components/field";
 import {
   AboutFields,
@@ -18,20 +17,33 @@ import {
   type Worked,
 } from "@/components/plan-form";
 import { Level } from "@/components/level";
+import { Loading } from "@/components/loading";
 import { LabelRow, MacroShare } from "@/components/nutrition-label";
 import { Button } from "@/components/ui/button";
+import { useData, useToday } from "@/components/use-data";
 import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
-import { profileSchema, type Profile } from "@/lib/schemas";
+import { updateProfile } from "@/lib/local/actions";
+import type { Data } from "@/lib/local/store";
+import { currentTrend } from "@/lib/progress";
+import { profileSchema } from "@/lib/schemas";
 
-export function SettingsForm({ profile, trendKg, today }: { profile: Profile; trendKg: number | null; today: string }) {
+export function SettingsForm() {
+  const data = useData();
+  if (!data) return <Loading />;
+  return <Plan data={data} />;
+}
+
+function Plan({ data: { profile, weighIns } }: { data: Data }) {
+  const today = useToday();
+  const trendKg = currentTrend(weighIns, today)?.kg ?? null;
   const [draft, setDraft] = useState(() => toDraft(profile));
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [saved, setSaved] = useState(false);
 
-  // The plan can also change on Progress (maintenance check). Pick that up.
+  // The plan can also change on Progress (maintenance check) or on another device. Pick that up.
   const [loaded, setLoaded] = useState(profile);
   if (JSON.stringify(loaded) !== JSON.stringify(profile)) {
     setLoaded(profile);
@@ -59,13 +71,9 @@ export function SettingsForm({ profile, trendKg, today }: { profile: Profile; tr
     if (Object.keys(found).length > 0) return setProblem("Some fields above need another look.");
     setBusy(true);
     setProblem("");
-    try {
-      const result = await updateProfile(toProfile(draft));
-      if (result.ok) setSaved(true);
-      else setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. Your changes are still here.");
-    }
+    const result = await updateProfile(toProfile(draft));
+    if (result.ok) setSaved(true);
+    else setProblem(result.error);
     setBusy(false);
   }
 

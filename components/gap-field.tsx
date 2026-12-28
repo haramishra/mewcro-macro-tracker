@@ -3,7 +3,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { dayGap, type DayGap } from "@/lib/deficit";
 import { num } from "@/lib/format";
-import { useDay } from "./day-meals";
 import { Level } from "./level";
 
 /** Colors of the food once there is too much of it. Ink stands for a surplus, as it does in the charts. */
@@ -41,20 +40,23 @@ function useCount(value: number): number {
  */
 export function GapField({
   isToday,
+  logged,
+  eaten,
   maintenance,
   planned,
   nav,
   children,
 }: {
   isToday: boolean;
+  /** False when the day has no meals, which isn't the same as eating nothing. */
+  logged: boolean;
+  eaten: number;
   maintenance: number;
   planned: number;
   nav: ReactNode;
   children: ReactNode;
 }) {
-  const { meals, totals } = useDay();
-  const eaten = totals.calories;
-  const gap = dayGap({ eaten, logged: meals.length > 0, isToday, maintenance, planned });
+  const gap = dayGap({ eaten, logged, isToday, maintenance, planned });
   const figure = useCount(gap.figure ?? 0);
   const target = maintenance - planned;
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { knownFoods } from "./known-foods";
 import { caloriesLookOff, scaleItem } from "./nutrition";
-import { foodKey, indexFoods, quickLog, readQuantity } from "./quick-log";
+import { indexFoods, quickLog, readQuantity } from "./quick-log";
 import { mealInputSchema, type Food, type Item } from "./schemas";
 import { staples } from "./staples";
 
@@ -18,9 +18,11 @@ const whey: Food = {
   fiber_g: 0, sugar_g: null, saturated_fat_g: null, sodium_mg: 60,
 };
 
+const STAPLES = indexFoods(staples());
+
 /** Each entry of `logged` is one meal, oldest first. */
 const log = (text: string, logged: Item[][] = [], saved: Food[] = []) =>
-  quickLog(text, indexFoods(knownFoods(logged.map((items) => ({ items })), saved)), { today: TODAY, mealType: "lunch" });
+  quickLog(text, knownFoods(STAPLES, logged.map((items) => ({ items })), saved), { today: TODAY, mealType: "lunch" });
 const read = (...args: Parameters<typeof log>) => log(...args)?.items.map(({ name, grams }) => [name, grams]) ?? null;
 
 describe("everyday meals", () => {
@@ -182,15 +184,15 @@ describe("saved foods", () => {
 
 describe("starter foods", () => {
   it("have numbers that add up, and a serving that works", () => {
-    for (const { item: food, aliases } of staples()) {
+    for (const { item: food, keys } of staples()) {
       expect(caloriesLookOff(food), food.name).toBe(false);
       expect(food.sugar_g, food.name).toBeLessThanOrEqual(food.carbs_g);
       expect(food.saturated_fat_g, food.name).toBeLessThanOrEqual(food.fat_g);
-      for (const alias of aliases) expect(read(alias)?.[0][0], alias).toBe(food.name);
+      for (const key of keys) expect(read(key)?.[0][0], key).toBe(food.name);
     }
   });
   it("have no name twice", () => {
-    const keys = staples().flatMap(({ aliases }) => aliases.map((alias) => foodKey(alias)));
+    const keys = staples().flatMap((food) => food.keys);
     expect(keys.filter((key, i) => keys.indexOf(key) !== i)).toEqual([]);
   });
   it("scale", () => expect(scaleItem(staples()[0].item, 50).calories).toBe(65));

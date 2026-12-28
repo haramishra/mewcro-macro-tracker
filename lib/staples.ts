@@ -1,9 +1,14 @@
+import { createHash } from "node:crypto";
+import type { StapleList } from "./local/staples";
+import { foodKey, type KnownFood } from "./quick-log";
 import type { Item } from "./schemas";
-import type { KnownFood } from "./quick-log";
 
 /**
  * Everyday foods that can be logged without AI, before the person has logged them once.
  * After that their own numbers win. See known-foods.ts.
+ *
+ * Only for app/staples, which devices download into IndexedDB. See local/staples.ts. Importing this in a component
+ * would put the whole list in the app's code. Add foods here and deploy, and devices pick them up.
  *
  * Numbers are per 100 g as eaten: calories, protein, carbs with fiber, fat, fiber, sugar,
  * saturated fat, sodium in mg.
@@ -278,7 +283,7 @@ const STAPLES: Staple[] = [
   { name: "Jalebi", aliases: ["jalebi"], per100: [300, 4.2, 62.4, 4.3, 0.7, 42.8, 1.5, 30], units: { piece: 30 }, serving: [2, "piece"], note: ESTIMATE },
 ];
 
-export const staples = (): (Omit<KnownFood, "keys"> & { aliases: string[] })[] =>
+export const staples = (): KnownFood[] =>
   STAPLES.map(({ name, aliases, per100, units, serving: [count, unit], note }) => {
     const [calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, sodium_mg] = per100;
     const item: Item = {
@@ -286,5 +291,11 @@ export const staples = (): (Omit<KnownFood, "keys"> & { aliases: string[] })[] =
       calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, sodium_mg,
     };
     const all = { g: 1, ...units };
-    return { aliases, item, units: all, usual: { count, unit }, note: note ?? "Typical values" };
+    return { keys: aliases.map((alias) => foodKey(alias)), item, units: all, usual: { count, unit }, note: note ?? "Typical values" };
   });
+
+/** Worked out once, at build time, because the routes that use it are static. */
+export function stapleList(): StapleList {
+  const foods = staples();
+  return { version: createHash("sha256").update(JSON.stringify(foods)).digest("hex").slice(0, 16), foods };
+}

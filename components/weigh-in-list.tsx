@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { deleteWeighIn, saveWeighIn, type Result } from "@/app/actions";
 import { shortDate } from "@/lib/dates";
 import { num } from "@/lib/format";
+import { deleteWeighIn, saveWeighIn, type Result } from "@/lib/local/actions";
 import type { WeighIn } from "@/lib/schemas";
 import { Field, Problem } from "./field";
 import { Button } from "./ui/button";
@@ -18,7 +18,7 @@ export function WeighInList({ weighIns, today }: { weighIns: WeighIn[]; today: s
     <div>
       <ul>
         {(all ? weighIns : weighIns.slice(0, FIRST)).map((entry) => (
-          <Row key={entry.id} entry={entry} today={today} />
+          <Row key={entry.weighed_on} entry={entry} today={today} />
         ))}
       </ul>
       {weighIns.length > FIRST && (
@@ -41,19 +41,15 @@ function Row({ entry, today }: { entry: WeighIn; today: string }) {
   async function run(action: () => Promise<Result>) {
     setBusy(true);
     setProblem("");
-    try {
-      const result = await action();
-      if (result.ok) setMode("view");
-      else setProblem(result.error);
-    } catch {
-      setProblem("Couldn't reach the server. Nothing was changed.");
-    }
+    const result = await action();
+    if (result.ok) setMode("view");
+    else setProblem(result.error);
     setBusy(false);
   }
 
   function save(event: FormEvent) {
     event.preventDefault();
-    run(() => saveWeighIn({ id: entry.id, weighed_on: date, weight_kg: Number(weight) }));
+    run(() => saveWeighIn({ weighed_on: date, weight_kg: Number(weight) }, entry.weighed_on));
   }
 
   return (
@@ -99,7 +95,7 @@ function Row({ entry, today }: { entry: WeighIn; today: string }) {
           {mode === "delete" ? (
             <span className="flex items-center gap-4">
               <span className="text-sm font-semibold">Delete it?</span>
-              <Button variant="link" size="text" disabled={busy} onClick={() => run(() => deleteWeighIn(entry.id))}>
+              <Button variant="link" size="text" disabled={busy} onClick={() => run(() => deleteWeighIn(entry.weighed_on))}>
                 {busy ? "Deleting…" : "Delete"}
               </Button>
               <Button variant="link" size="text" disabled={busy} onClick={() => setMode("view")}>

@@ -1,10 +1,6 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { FoodList } from "@/components/food-list";
-import { Loading } from "@/components/loading";
 import { Page } from "@/components/page";
-import { getFoods, requireProfile } from "@/lib/data";
-import { todayIso } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Foods" };
 
@@ -13,16 +9,7 @@ export default function FoodsPage() {
     <Page>
       <div className="wrap pt-6 sm:pt-10">
         <h1 className="display mb-5 text-5xl leading-none sm:mb-8 sm:text-7xl">Foods</h1>
-        <Suspense
-          fallback={
-            <>
-              {intro}
-              <Loading />
-            </>
-          }
-        >
-          <Foods />
-        </Suspense>
+        <FoodList intro={intro} />
       </div>
     </Page>
   );
@@ -34,8 +21,3 @@ const intro = (
     &ldquo;2 scoops of whey&rdquo;, and your numbers are used instead of an estimate.
   </p>
 );
-
-async function Foods() {
-  await requireProfile();
-  return <FoodList foods={await getFoods()} today={todayIso()} intro={intro} />;
-}

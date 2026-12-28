@@ -248,8 +248,8 @@ describe("calorie target", () => {
 describe("weekly report", () => {
   const day = (ago: number, values: Partial<Item>) => meal(addDays(TODAY, -ago), [item(values)]);
   const weighIns = [
-    { id: "a", weighed_on: addDays(TODAY, -8), weight_kg: 80 },
-    { id: "b", weighed_on: addDays(TODAY, -1), weight_kg: 79 },
+    { weighed_on: addDays(TODAY, -8), weight_kg: 80 },
+    { weighed_on: addDays(TODAY, -1), weight_kg: 79 },
   ];
   const meals = [
     day(0, { calories: 9000 }), // today never counts

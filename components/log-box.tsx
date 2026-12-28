@@ -1,21 +1,20 @@
 "use client";
 
-import { Suspense, use, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { analyzeMeal } from "@/app/actions";
+import { analyzeMeal } from "@/lib/analyze";
 import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
-import { mealAgain, sumTotals, type Meal, type RecentMeal } from "@/lib/nutrition";
-import { asMeal, newMealId } from "@/lib/optimistic";
-import { quickLog, type KnownFood } from "@/lib/quick-log";
+import { deleteMeal, saveMeal } from "@/lib/local/actions";
+import { newId } from "@/lib/local/store";
+import { mealAgain, sumTotals, type RecentMeal } from "@/lib/nutrition";
+import { quickLog, type FoodIndex } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, type MealInput } from "@/lib/schemas";
-import { useDay } from "./day-meals";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
 import { Segments } from "./segments";
 import { Button } from "./ui/button";
-import { useFoodIndex } from "./use-food-index";
 
 const DAYS = ["Today", "Yesterday"] as const;
 
@@ -23,32 +22,28 @@ const DAYS = ["Today", "Yesterday"] as const;
 export const REVIEW_ID = "meals-to-review";
 
 /** `id` becomes the meal's. `position` is among the meals read from `typed`, which a recent meal doesn't have. */
-type Draft = { id: string; meal: MealInput; position: number; typed?: string; problem?: string };
-type Undo = { meal: Meal; text: string };
+type Draft = { id: string; meal: MealInput; position: number; typed?: string };
+type Undo = { mealId: string; text: string };
 
 export function LogBox({
   viewedDate,
   today,
   recent,
-  known,
+  foods,
 }: {
   viewedDate: string;
   today: string;
-  recent: Promise<RecentMeal[]>;
-  known: Promise<KnownFood[]>;
+  recent: RecentMeal[];
+  foods: FoodIndex;
 }) {
   const [text, setText] = useState("");
   const [day, setDay] = useState<(typeof DAYS)[number]>("Today");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [reviewCount, setReviewCount] = useState(0);
   const [busy, setBusy] = useState(false);
-  /** Meals already on screen that the server hasn't confirmed. */
-  const [saving, setSaving] = useState(0);
   const [problem, setProblem] = useState("");
   const [savedOn, setSavedOn] = useState<string | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
-  const { add, remove } = useDay();
-  const foods = useFoodIndex(known);
 
   const reviewing = drafts.length > 0;
   const review = useRef<HTMLDivElement>(null);
@@ -63,7 +58,7 @@ export function LogBox({
   }, [reviewing]);
   // Null when it takes AI to understand the text.
   const quick = useMemo(() => {
-    if (!foods || !text.trim()) return null;
+    if (!text.trim()) return null;
     const now = todayIso();
     const meal = quickLog(text, foods, { today: now, mealType: mealTypeAt() });
     return meal && day === "Yesterday" ? { ...meal, eaten_on: addDays(now, -1) } : meal;
@@ -81,18 +76,15 @@ export function LogBox({
     else analyze();
   }
 
-  /** The meal shows and the box is free for the next one before the server has answered. */
   async function logQuick(meal: MealInput) {
     if (busy || reviewing) return;
-    const id = newMealId();
+    const id = newId();
     clearStatus();
     setText("");
-    setSaving((count) => count + 1);
-    const result = await add(meal, id);
-    setSaving((count) => count - 1);
+    const result = await saveMeal(meal, id);
     if (result.ok) {
       setSavedOn(meal.eaten_on);
-      setUndo({ meal: asMeal(meal, id), text });
+      setUndo({ mealId: id, text });
     } else {
       // Anything typed since then stays, so the message says which meal it was.
       setText((current) => current || text);
@@ -103,11 +95,9 @@ export function LogBox({
   async function undoQuick(undone: Undo) {
     if (busy) return;
     clearStatus();
+    const result = await deleteMeal(undone.mealId);
     // Anything typed since then stays.
-    setText((current) => current || undone.text);
-    const result = await remove(undone.meal);
-    if (result.ok) return;
-    setText((current) => (current === undone.text ? "" : current));
+    if (result.ok) return setText((current) => current || undone.text);
     setProblem(result.error);
     setUndo(undone);
   }
@@ -122,13 +112,12 @@ export function LogBox({
       if (result.ok) {
         const yesterday = addDays(todayIso(), -1);
         const read = result.drafts.map((meal, position) => ({
-          id: newMealId(),
+          id: newId(),
           position,
           typed: text,
           meal: day === "Yesterday" ? { ...meal, eaten_on: yesterday } : meal,
         }));
-        // A draft that couldn't be saved may have come back in the meantime.
-        setDrafts((current) => [...current, ...read]);
+        setDrafts(read);
         setReviewCount(result.drafts.length);
       } else setProblem(result.error);
     } catch {
@@ -141,7 +130,7 @@ export function LogBox({
     clearStatus();
     setDrafts([
       {
-        id: newMealId(),
+        id: newId(),
         position: 0,
         meal: mealAgain(meal, day === "Yesterday" ? addDays(today, -1) : today),
       },
@@ -150,22 +139,17 @@ export function LogBox({
 
   const removeDraft = (id: string) => setDrafts((current) => current.filter((draft) => draft.id !== id));
 
-  /** Closes the draft right away. It comes back with its edits if it can't be saved. */
-  async function save(draft: Draft, meal: MealInput) {
-    const { id, typed } = draft;
+  /** The draft closes once it's saved. Until then the editor shows what is wrong. */
+  async function save({ id, typed }: Draft, meal: MealInput) {
+    const result = await saveMeal(meal, id);
+    if (!result.ok) return result;
     clearStatus();
     removeDraft(id);
     // The text is locked until every draft is dealt with, so this can't lose a meal still in review.
     // A recent meal didn't come from the text, so anything typed stays.
     if (typed !== undefined) setText((current) => (current === typed ? "" : current));
-    setSaving((count) => count + 1);
-    const result = await add(meal, id);
-    setSaving((count) => count - 1);
-    if (result.ok) setSavedOn(meal.eaten_on);
-    else {
-      if (typed !== undefined) setText((current) => current || typed);
-      setDrafts((current) => [...current, { ...draft, meal, problem: result.error }]);
-    }
+    setSavedOn(meal.eaten_on);
+    return result;
   }
 
   return (
@@ -236,7 +220,7 @@ export function LogBox({
                     size="text"
                     onClick={() => {
                       clearStatus();
-                      setDrafts([{ id: newMealId(), position: 0, typed: text, meal: quick }]);
+                      setDrafts([{ id: newId(), position: 0, typed: text, meal: quick }]);
                       setReviewCount(1);
                     }}
                   >
@@ -250,8 +234,6 @@ export function LogBox({
               <p role="status" className="text-sm text-soft">
                 {busy ? (
                   "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."
-                ) : saving > 0 ? (
-                  "Saving…"
                 ) : savedOn && savedOn !== viewedDate ? (
                   <SavedElsewhere date={savedOn} today={today} />
                 ) : savedOn ? (
@@ -263,7 +245,7 @@ export function LogBox({
                   </span>
                 )}
               </p>
-              {undo && !busy && saving === 0 && (
+              {undo && !busy && (
                 <Button variant="link" size="text" onClick={() => undoQuick(undo)}>
                   Undo
                 </Button>
@@ -275,9 +257,7 @@ export function LogBox({
           </div>
         </form>
         {!busy && !reviewing && (
-          <Suspense fallback={null}>
-            <RecentMeals recent={recent} onPick={logAgain} />
-          </Suspense>
+          <RecentMeals meals={recent} onPick={logAgain} />
         )}
       </div>
       {reviewing &&
@@ -298,11 +278,7 @@ export function LogBox({
                       : "Review before saving"
                 }
                 discardLabel={draft.typed === undefined ? "Cancel" : "Discard"}
-                initialProblem={draft.problem}
-                onSave={async (edited) => {
-                  save(draft, edited);
-                  return { ok: true };
-                }}
+                onSave={(edited) => save(draft, edited)}
                 onDiscard={() => removeDraft(draft.id)}
               />
             ))}
@@ -341,9 +317,8 @@ function QuickPreview({ meal, today }: { meal: MealInput; today: string }) {
   );
 }
 
-function RecentMeals({ recent, onPick }: { recent: Promise<RecentMeal[]>; onPick: (meal: RecentMeal) => void }) {
+function RecentMeals({ meals, onPick }: { meals: RecentMeal[]; onPick: (meal: RecentMeal) => void }) {
   const id = useId();
-  const meals = use(recent);
   if (meals.length === 0) return null;
   return (
     <section aria-labelledby={id} className="mt-5 border-t pt-4">
