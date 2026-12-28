@@ -57,6 +57,12 @@ describe("everyday meals", () => {
     ["pav with bhaji, 1 glass faluda", [["Pav bhaji", 396], ["Falooda", 250]]],
     ["2 omelettes, 1 slice cheese", [["Omelette", 220], ["Cheese slice", 21]]],
     ["chiken boneless 150g and cabage", [["Boneless chicken", 150], ["Cabbage sabzi", 98]]],
+    ["50g raw rice, 100g cauliflower and 100g green peas", [["Rice, raw", 50], ["Boiled cauliflower", 100], ["Green peas", 100]]],
+    ["50g dried peas, 60g uncooked chole, 1 katori chole", [["Dried peas", 50], ["Chole, dry", 60], ["Chole", 150]]],
+    ["100g raw phool gobhi and 100g aloo gobi", [["Cauliflower, raw", 100], ["Aloo gobi", 100]]],
+    ["100g boiled matar, 100g mutter paneer, 100g aloo mutter", [["Green peas", 100], ["Matar paneer", 100], ["Aloo matar", 100]]],
+    ["30g dry moong dal, 40g sooji, 2 dried figs", [["Moong dal, dry", 30], ["Suji", 40], ["Dried figs", 16.8]]],
+    ["1 sweet potato and 100g raw spinach", [["Boiled sweet potato", 151], ["Spinach, raw", 100]]],
   ])("reads %j", (text, expected) => expect(read(text)).toEqual(expected));
 
   it("reads the meal and yesterday", () => {
@@ -113,6 +119,10 @@ describe("what goes to AI", () => {
     "green tea",
     "tea without sugar",
     "chicken tikka masala",
+    "50g dried fruit",
+    "100g cauliflower rice",
+    "100g gobi manchurian",
+    "50g rice flour",
     "2 pav with bhaji",
     "2 egg omelette",
     "200g chocolate milk",

@@ -96,7 +96,26 @@ const SAME_WORD = spellings(
     guava: "amrood",
     pomegranate: "anar anaar",
     watermelon: "tarbooz",
-    raw: "uncooked",
+    raw: "uncooked kaccha kacha",
+    boiled: "ubla uble",
+    matar: "pea mutter muttar mattar",
+    cauliflower: "gobi gobhi phoolgobi phoolgobhi",
+    chole: "chhole choley",
+    chana: "channa",
+    toor: "tur arhar tuvar",
+    moong: "mung",
+    masoor: "masur",
+    suji: "sooji rava semolina",
+    dalia: "daliya",
+    soybean: "soyabean",
+    palak: "spinach",
+    baingan: "brinjal eggplant aubergine",
+    radish: "mooli muli",
+    beetroot: "beet chukandar",
+    corn: "makka bhutta",
+    mushroom: "khumb",
+    garlic: "lahsun lehsun",
+    ginger: "adrak",
     bonein: "boned bone",
   }
 );
@@ -114,6 +133,9 @@ const tidy = (text: string) =>
     // Curry cut is always sold with the bone.
     .replace(/\bcurry[- ]cut\b(?: (?:boned|bonein))?/g, " bonein ")
     .replace(/\b(?:patta|band) gob(?:h)?i\b/g, " cabbage ")
+    .replace(/\bph(?:oo|u)l gobh?i\b/g, " cauliflower ")
+    // "Dried peas" are dry peas, but dried fruit is raisins and dates, and dry fruit is mostly nuts.
+    .replace(/\bdried (?!fruits?\b)/g, " dry ")
     // One dish, where "with" would otherwise split it into two foods. Chai has both counted already.
     .replace(/\bpav (?:with|and|&) bhaji\b/g, " pav bhaji ")
     .replace(/\b(tea|chai) with (?:milk and sugar|sugar and milk|milk|sugar)\b/g, " $1 ")
