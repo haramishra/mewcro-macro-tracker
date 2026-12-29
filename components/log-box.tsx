@@ -1,5 +1,6 @@
 "use client";
 
+import { PencilLine } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { analyzeMeal } from "@/lib/analyze";
@@ -11,13 +12,14 @@ import { itemToMeal, mealAgain, sumTotals, type RecentMeal } from "@/lib/nutriti
 import { quickLog, type FoodIndex } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, type Item, type MealInput } from "@/lib/schemas";
 import { Problem } from "./field";
-import { ByHandButton, MealEditor } from "./meal-editor";
+import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
 import { ScanFood } from "./scan-food";
 import { Segments } from "./segments";
 import { Button } from "./ui/button";
 
-const DAYS = ["Today", "Yesterday"] as const;
+/** How many recent meals show at once. Typing finds the others. */
+const RECENT_SHOWN = 3;
 
 /** Where meals waiting for review go, under the day's picture. The box itself is too narrow for them. */
 export const REVIEW_ID = "meals-to-review";
@@ -30,21 +32,24 @@ type Draft = { id: string; meal: MealInput } & (
   | { typed: string; position: number }
   | { typed?: undefined; heading: string; byHand?: boolean }
 );
-type Undo = { mealId: string; text: string };
+type Undo = { mealId: string; title: string; text: string };
 
+/** Meals are logged to the day on screen, so the day here and the page can't disagree. */
 export function LogBox({
   viewedDate,
   today,
+  onDay,
   recent,
   foods,
 }: {
   viewedDate: string;
   today: string;
+  /** Shows another day. */
+  onDay: (date: string) => void;
   recent: RecentMeal[];
   foods: FoodIndex;
 }) {
   const [text, setText] = useState("");
-  const [day, setDay] = useState<(typeof DAYS)[number]>("Today");
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [reviewCount, setReviewCount] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -53,6 +58,7 @@ export function LogBox({
   const [undo, setUndo] = useState<Undo | null>(null);
 
   const reviewing = drafts.length > 0;
+  const locked = busy || reviewing;
   const review = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!reviewing) return;
@@ -64,13 +70,21 @@ export function LogBox({
     // A food to enter by hand has the cursor in its name already.
     if (!review.current?.contains(document.activeElement)) review.current?.focus({ preventScroll: true });
   }, [reviewing]);
+  const isToday = viewedDate === today;
+  const yesterday = addDays(today, -1);
+  const days = [
+    { date: today, name: "Today" },
+    { date: yesterday, name: "Yesterday" },
+    // An older day that was opened from the page.
+    ...(isToday || viewedDate === yesterday ? [] : [{ date: viewedDate, name: shortDate(viewedDate) }]),
+  ];
   // Null when it takes AI to understand the text.
   const quick = useMemo(() => {
     if (!text.trim()) return null;
-    const now = todayIso();
-    const meal = quickLog(text, foods, { today: now, mealType: mealTypeAt() });
-    return meal && day === "Yesterday" ? { ...meal, eaten_on: addDays(now, -1) } : meal;
-  }, [foods, text, day]);
+    const meal = quickLog(text, foods, { today: todayIso(), mealType: mealTypeAt() });
+    return meal && !isToday ? { ...meal, eaten_on: viewedDate } : meal;
+  }, [foods, text, isToday, viewedDate]);
+  const found = useMemo(() => findRecent(recent, text), [recent, text]);
 
   function clearStatus() {
     setProblem("");
@@ -84,7 +98,7 @@ export function LogBox({
     else analyze();
   }
 
-  /** `typed` is the text it was read from. A scanned food has none, and leaves the text alone. */
+  /** `typed` is the text it was read from or found with. A scanned food has none, and leaves the text alone. */
   async function logQuick(meal: MealInput, typed = "") {
     if (busy || reviewing) return;
     const id = newId();
@@ -93,7 +107,7 @@ export function LogBox({
     const result = await saveMeal(meal, id);
     if (result.ok) {
       setSavedOn(meal.eaten_on);
-      setUndo({ mealId: id, text: typed });
+      setUndo({ mealId: id, title: meal.title, text: typed });
     } else {
       // Anything typed since then stays, so the message says which meal it was.
       setText((current) => current || typed);
@@ -119,12 +133,11 @@ export function LogBox({
       const result = await analyzeMeal(text);
       // On "Today" the text can still name another day, such as "Monday's lunch".
       if (result.ok) {
-        const yesterday = addDays(todayIso(), -1);
         const read = result.drafts.map((meal, position) => ({
           id: newId(),
           position,
           typed: text,
-          meal: day === "Yesterday" ? { ...meal, eaten_on: yesterday } : meal,
+          meal: isToday ? meal : { ...meal, eaten_on: viewedDate },
         }));
         setDrafts(read);
         setReviewCount(result.drafts.length);
@@ -135,7 +148,8 @@ export function LogBox({
     setBusy(false);
   }
 
-  const chosenDate = () => (day === "Yesterday" ? addDays(todayIso(), -1) : todayIso());
+  // The clock, not `today`, which can be a moment behind it after midnight.
+  const chosenDate = () => (isToday ? todayIso() : viewedDate);
 
   /** Opens a meal that didn't come from the text. */
   function open(heading: string, meal: MealInput, byHand = false) {
@@ -165,31 +179,31 @@ export function LogBox({
     <>
       <div className="rounded-[1.75rem] bg-card p-5 sm:p-6 lg:shadow-[0_24px_60px_-24px_oklch(0.25_0.08_27/0.45)]">
         <form onSubmit={submit}>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <label htmlFor="meal-text" className="display text-2xl leading-tight">
               What did you eat?
             </label>
             <fieldset
-              disabled={busy || reviewing}
-              className="w-full rounded-full bg-fill p-1 transition-opacity disabled:opacity-50 sm:w-52"
+              disabled={locked}
+              className={`w-full rounded-full bg-fill p-1 transition-opacity disabled:opacity-50 ${days.length === 2 ? "sm:w-48" : ""}`}
             >
               <legend className="sr-only">Day you ate it</legend>
               <Segments
-                active={DAYS.indexOf(day)}
-                count={DAYS.length}
+                active={days.findIndex(({ date }) => date === viewedDate)}
+                count={days.length}
                 highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]"
               >
-                {DAYS.map((name) => (
+                {days.map(({ date, name }) => (
                   <label
-                    key={name}
+                    key={date}
                     className="relative rounded-full py-1.5 text-center text-[0.9375rem] font-medium text-soft transition-colors duration-150 hover:text-ink has-checked:font-semibold has-checked:text-ink has-disabled:hover:text-soft has-checked:has-disabled:hover:text-ink has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                   >
                     <input
                       type="radio"
                       name="meal-day"
                       className="sr-only"
-                      checked={day === name}
-                      onChange={() => setDay(name)}
+                      checked={date === viewedDate}
+                      onChange={() => onDay(date)}
                     />
                     {name}
                   </label>
@@ -197,23 +211,44 @@ export function LogBox({
               </Segments>
             </fieldset>
           </div>
-          <textarea
-            id="meal-text"
-            className="field block h-auto min-h-24 resize-y rounded-2xl px-4 py-3 text-lg leading-snug read-only:resize-none read-only:text-soft read-only:hover:border-input"
-            rows={3}
-            maxLength={MAX_MEAL_TEXT}
-            placeholder="2 rotis, a katori of dal, salad and a glass of buttermilk"
-            value={text}
-            readOnly={busy || reviewing}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit(event);
-            }}
-          />
-          {quick && !reviewing && <QuickPreview meal={quick} today={today} />}
-          {!reviewing && (
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Button type="submit" disabled={busy || !text.trim()}>
+
+          <div className="rounded-3xl border border-input bg-fill transition-colors duration-150 hover:border-ink/25 has-[textarea:focus-visible]:border-ink has-[textarea:focus-visible]:outline has-[textarea:focus-visible]:outline-ink contrast-more:border-ink">
+            <textarea
+              id="meal-text"
+              className="block field-sizing-content max-h-60 min-h-20 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-lg leading-snug outline-none placeholder:text-soft read-only:text-soft"
+              rows={2}
+              maxLength={MAX_MEAL_TEXT}
+              placeholder="2 rotis, a katori of dal and salad"
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+              value={text}
+              readOnly={locked}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) submit(event);
+              }}
+            />
+            {quick && !locked && (
+              <QuickPreview
+                meal={quick}
+                today={today}
+                onEdit={() => {
+                  clearStatus();
+                  setDrafts([{ id: newId(), position: 0, typed: text, meal: quick }]);
+                  setReviewCount(1);
+                }}
+                onAskAi={analyze}
+              />
+            )}
+            <div className="flex items-center justify-between gap-3 p-2">
+              <ScanFood
+                iconOnly
+                disabled={locked}
+                addLabel={(item) => `Log ${num(item.calories)} kcal`}
+                onAdd={(item) => logQuick(scannedMeal(item))}
+                onEdit={(item) => open("Review before saving", scannedMeal(item))}
+                onByHand={enterByHand}
+              />
+              <Button type="submit" className="h-11 px-5" disabled={locked || !text.trim()}>
                 {busy
                   ? "Working it out…"
                   : quick
@@ -222,40 +257,24 @@ export function LogBox({
                       ? "Try again"
                       : "Work it out"}
               </Button>
-              {quick && !busy && (
-                <>
-                  <Button
-                    variant="link"
-                    size="text"
-                    onClick={() => {
-                      clearStatus();
-                      setDrafts([{ id: newId(), position: 0, typed: text, meal: quick }]);
-                      setReviewCount(1);
-                    }}
-                  >
-                    Edit first
-                  </Button>
-                  <Button variant="link" size="text" onClick={analyze}>
-                    Use AI
-                  </Button>
-                </>
-              )}
-              <p role="status" className="text-sm text-soft">
+            </div>
+          </div>
+
+          {!reviewing && (
+            <div className="flex items-center justify-between gap-4 has-[p:not(:empty)]:mt-5">
+              <p role="status" className="min-w-0 text-sm text-soft">
                 {busy ? (
                   "Estimating each food. Usually a few seconds, up to a minute or two when Gemini is busy."
                 ) : savedOn && savedOn !== viewedDate ? (
                   <SavedElsewhere date={savedOn} today={today} />
-                ) : savedOn ? (
-                  "Saved"
-                ) : quick ? null : (
-                  <span className="hidden items-center gap-1 sm:flex">
-                    <kbd className="keycap">Cmd or Ctrl</kbd>
-                    <kbd className="keycap">Enter</kbd>
-                  </span>
+                ) : undo ? (
+                  <span className="block truncate">Logged {undo.title}</span>
+                ) : (
+                  savedOn && "Saved"
                 )}
               </p>
               {undo && !busy && (
-                <Button variant="link" size="text" onClick={() => undoQuick(undo)}>
+                <Button variant="link" size="text" className="-my-2 ml-0" onClick={() => undoQuick(undo)}>
                   Undo
                 </Button>
               )}
@@ -265,19 +284,13 @@ export function LogBox({
             <Problem>{problem}</Problem>
           </div>
         </form>
-        {!busy && !reviewing && (
-          <>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <ScanFood
-                addLabel={(item) => `Log ${num(item.calories)} kcal`}
-                onAdd={(item) => logQuick(scannedMeal(item))}
-                onEdit={(item) => open("Review before saving", scannedMeal(item))}
-                onByHand={enterByHand}
-              />
-              <ByHandButton onClick={enterByHand} />
-            </div>
-            <RecentMeals meals={recent} onPick={(meal) => open("Log again", mealAgain(meal, chosenDate()))} />
-          </>
+        {!locked && !quick && (
+          <Shortcuts
+            meals={found}
+            underStatus={savedOn !== null}
+            onPick={(meal) => logQuick(mealAgain(meal, chosenDate()), text)}
+            onByHand={enterByHand}
+          />
         )}
       </div>
       {reviewing &&
@@ -310,14 +323,32 @@ export function LogBox({
   );
 }
 
+/** Recent meals with every typed word in their title. All of them when nothing is typed. */
+function findRecent(meals: RecentMeal[], text: string): RecentMeal[] {
+  const words = text.toLowerCase().split(/[\s,]+/).filter(Boolean);
+  return meals
+    .filter(({ title }) => words.every((word) => title.toLowerCase().includes(word)))
+    .slice(0, RECENT_SHOWN);
+}
+
 /** What the text was read as, so a wrong match is easy to spot before logging it. */
-function QuickPreview({ meal, today }: { meal: MealInput; today: string }) {
+function QuickPreview({
+  meal,
+  today,
+  onEdit,
+  onAskAi,
+}: {
+  meal: MealInput;
+  today: string;
+  onEdit: () => void;
+  onAskAi: () => void;
+}) {
   const totals = sumTotals(meal.items);
   return (
-    <div className="mt-3 rounded-2xl bg-fill px-4">
-      <ul>
+    <div className="mx-4 border-t motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 duration-250 ease-fluid">
+      <ul className="pt-1.5">
         {meal.items.map((item, i) => (
-          <li key={i} className="border-b py-2.5">
+          <li key={i} className="py-1.5">
             <div className="flex items-baseline justify-between gap-4">
               <span className="min-w-0 break-words">
                 <span className="font-medium">{item.name}</span>{" "}
@@ -329,34 +360,68 @@ function QuickPreview({ meal, today }: { meal: MealInput; today: string }) {
           </li>
         ))}
       </ul>
-      <p className="py-2.5 text-sm text-soft">
+      <p className="pt-1.5 text-sm text-soft">
         <span className="capitalize">{meal.meal_type}</span>
         {meal.eaten_on !== today && `, ${shortDate(meal.eaten_on)}`}. Protein {num(totals.protein_g)} g, carbs{" "}
         {num(totals.carbs_g)} g, fat {num(totals.fat_g)} g
+      </p>
+      <p className="flex items-center gap-5 text-sm text-soft">
+        Not right?
+        <Button variant="link" size="text" onClick={onEdit}>
+          Edit
+        </Button>
+        <Button variant="link" size="text" onClick={onAskAi}>
+          Ask AI
+        </Button>
       </p>
     </div>
   );
 }
 
-function RecentMeals({ meals, onPick }: { meals: RecentMeal[]; onPick: (meal: RecentMeal) => void }) {
+/** Ways to log without describing the meal. A recent one is logged at once and can be undone. */
+function Shortcuts({
+  meals,
+  underStatus,
+  onPick,
+  onByHand,
+}: {
+  meals: RecentMeal[];
+  /** The status takes the heading's place, so the rows don't move under a finger that just tapped one. */
+  underStatus: boolean;
+  onPick: (meal: RecentMeal) => void;
+  onByHand: () => void;
+}) {
   const id = useId();
-  if (meals.length === 0) return null;
+  const row =
+    "-mx-3 flex min-h-11 w-[calc(100%+1.5rem)] items-center gap-4 rounded-control px-3 py-2 text-left transition-[background-color,scale] duration-150 hover:bg-fill active:scale-[0.985] active:bg-fill-strong motion-reduce:active:scale-100";
   return (
-    <section aria-labelledby={id} className="mt-5 border-t pt-4">
-      <h2 id={id} className="mb-3 text-sm font-medium text-soft">
-        Log a recent meal
-      </h2>
-      {/* One row to swipe on phones, so the day's numbers stay close to the top. */}
-      <ul className="flex gap-2 max-sm:-mx-5 max-sm:-my-1 max-sm:overflow-x-auto max-sm:px-5 max-sm:py-1 max-sm:[scrollbar-width:none] sm:flex-wrap">
-        {meals.map((meal, i) => (
-          <li key={i} className="max-w-full max-sm:max-w-72 max-sm:shrink-0">
-            <Button size="sm" variant="outline" className="max-w-full gap-2" onClick={() => onPick(meal)}>
-              <span className="truncate">{meal.title}</span>
-              <span className="font-normal text-soft">{num(meal.calories)} kcal</span>
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className={underStatus ? "mt-1" : "mt-5"}>
+      {meals.length > 0 && (
+        <section aria-labelledby={id}>
+          <h2 id={id} className={underStatus ? "sr-only" : "mb-1 text-sm font-medium text-soft"}>
+            Log again
+          </h2>
+          <ul>
+            {meals.map((meal) => (
+              <li key={JSON.stringify([meal.title, ...meal.items.map((item) => item.name)])}>
+                <button
+                  type="button"
+                  className={row}
+                  // The second click of a double click would log another meal.
+                  onClick={(event) => event.detail < 2 && onPick(meal)}
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium">{meal.title}</span>
+                  <span className="shrink-0 text-soft">{num(meal.calories)} kcal</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <button type="button" className={`${row} text-soft hover:text-ink`} onClick={onByHand}>
+        <span className="flex-1">Enter by hand</span>
+        <PencilLine aria-hidden className="size-4" />
+      </button>
+    </div>
   );
 }

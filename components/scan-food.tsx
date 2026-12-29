@@ -22,7 +22,7 @@ type Props = {
 };
 
 /** A button that opens the camera, reads the barcode on a packet and looks up its nutrition. */
-export function ScanFood({ disabled, ...props }: Props & { disabled?: boolean }) {
+export function ScanFood({ disabled, iconOnly, ...props }: Props & { disabled?: boolean; iconOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const closing =
     <Args extends unknown[]>(then: (...args: Args) => void) =>
@@ -32,9 +32,17 @@ export function ScanFood({ disabled, ...props }: Props & { disabled?: boolean })
     };
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger render={<Button size="sm" variant="outline" className="gap-2" disabled={disabled} />}>
-        <ScanBarcode aria-hidden className="size-4" />
-        Scan barcode
+      <Dialog.Trigger
+        render={
+          iconOnly ? (
+            <Button variant="link" className="size-11 p-0" disabled={disabled} aria-label="Scan barcode" title="Scan barcode" />
+          ) : (
+            <Button size="sm" variant="outline" className="gap-2" disabled={disabled} />
+          )
+        }
+      >
+        <ScanBarcode aria-hidden className={iconOnly ? "size-6" : "size-4"} />
+        {!iconOnly && "Scan barcode"}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-ink/50 transition-opacity duration-250 data-ending-style:opacity-0 data-starting-style:opacity-0" />

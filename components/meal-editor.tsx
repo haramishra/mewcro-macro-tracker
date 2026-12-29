@@ -356,7 +356,7 @@ const CheckThis = () => (
   </span>
 );
 
-export const ByHandButton = (props: { disabled?: boolean; onClick: () => void }) => (
+const ByHandButton = (props: { disabled?: boolean; onClick: () => void }) => (
   <Button size="sm" variant="outline" className="gap-2" {...props}>
     <PencilLine aria-hidden className="size-4" />
     Enter by hand
