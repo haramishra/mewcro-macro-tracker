@@ -7,12 +7,13 @@ import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
 import { deleteMeal, saveMeal } from "@/lib/local/actions";
 import { newId } from "@/lib/local/store";
-import { mealAgain, sumTotals, type RecentMeal } from "@/lib/nutrition";
+import { itemToMeal, mealAgain, sumTotals, type RecentMeal } from "@/lib/nutrition";
 import { quickLog, type FoodIndex } from "@/lib/quick-log";
-import { MAX_MEAL_TEXT, type MealInput } from "@/lib/schemas";
+import { MAX_MEAL_TEXT, type Item, type MealInput } from "@/lib/schemas";
 import { Problem } from "./field";
-import { MealEditor } from "./meal-editor";
+import { ByHandButton, MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
+import { ScanFood } from "./scan-food";
 import { Segments } from "./segments";
 import { Button } from "./ui/button";
 
@@ -21,8 +22,14 @@ const DAYS = ["Today", "Yesterday"] as const;
 /** Where meals waiting for review go, under the day's picture. The box itself is too narrow for them. */
 export const REVIEW_ID = "meals-to-review";
 
-/** `id` becomes the meal's. `position` is among the meals read from `typed`, which a recent meal doesn't have. */
-type Draft = { id: string; meal: MealInput; position: number; typed?: string };
+/**
+ * `id` becomes the meal's. `position` is among the meals read from `typed`. A meal that didn't come from
+ * the text has a `heading` instead.
+ */
+type Draft = { id: string; meal: MealInput } & (
+  | { typed: string; position: number }
+  | { typed?: undefined; heading: string; byHand?: boolean }
+);
 type Undo = { mealId: string; text: string };
 
 export function LogBox({
@@ -54,7 +61,8 @@ export function LogBox({
       block: "start",
       behavior: still ? "auto" : "smooth",
     });
-    review.current?.focus({ preventScroll: true });
+    // A food to enter by hand has the cursor in its name already.
+    if (!review.current?.contains(document.activeElement)) review.current?.focus({ preventScroll: true });
   }, [reviewing]);
   // Null when it takes AI to understand the text.
   const quick = useMemo(() => {
@@ -72,22 +80,23 @@ export function LogBox({
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (quick) logQuick(quick);
+    if (quick) logQuick(quick, text);
     else analyze();
   }
 
-  async function logQuick(meal: MealInput) {
+  /** `typed` is the text it was read from. A scanned food has none, and leaves the text alone. */
+  async function logQuick(meal: MealInput, typed = "") {
     if (busy || reviewing) return;
     const id = newId();
     clearStatus();
-    setText("");
+    if (typed) setText("");
     const result = await saveMeal(meal, id);
     if (result.ok) {
       setSavedOn(meal.eaten_on);
-      setUndo({ mealId: id, text });
+      setUndo({ mealId: id, text: typed });
     } else {
       // Anything typed since then stays, so the message says which meal it was.
-      setText((current) => current || text);
+      setText((current) => current || typed);
       setProblem(`"${meal.title}" isn't logged. ${result.error}`);
     }
   }
@@ -126,16 +135,16 @@ export function LogBox({
     setBusy(false);
   }
 
-  function logAgain(meal: RecentMeal) {
+  const chosenDate = () => (day === "Yesterday" ? addDays(todayIso(), -1) : todayIso());
+
+  /** Opens a meal that didn't come from the text. */
+  function open(heading: string, meal: MealInput, byHand = false) {
     clearStatus();
-    setDrafts([
-      {
-        id: newId(),
-        position: 0,
-        meal: mealAgain(meal, day === "Yesterday" ? addDays(today, -1) : today),
-      },
-    ]);
+    setDrafts([{ id: newId(), heading, meal, byHand }]);
   }
+  const enterByHand = () =>
+    open("Enter by hand", { title: "", raw_text: "", meal_type: mealTypeAt(), eaten_on: chosenDate(), items: [] }, true);
+  const scannedMeal = (item: Item) => itemToMeal(item, mealTypeAt(), chosenDate());
 
   const removeDraft = (id: string) => setDrafts((current) => current.filter((draft) => draft.id !== id));
 
@@ -146,7 +155,7 @@ export function LogBox({
     clearStatus();
     removeDraft(id);
     // The text is locked until every draft is dealt with, so this can't lose a meal still in review.
-    // A recent meal didn't come from the text, so anything typed stays.
+    // Other meals didn't come from the text, so anything typed stays.
     if (typed !== undefined) setText((current) => (current === typed ? "" : current));
     setSavedOn(meal.eaten_on);
     return result;
@@ -257,7 +266,18 @@ export function LogBox({
           </div>
         </form>
         {!busy && !reviewing && (
-          <RecentMeals meals={recent} onPick={logAgain} />
+          <>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <ScanFood
+                addLabel={(item) => `Log ${num(item.calories)} kcal`}
+                onAdd={(item) => logQuick(scannedMeal(item))}
+                onEdit={(item) => open("Review before saving", scannedMeal(item))}
+                onByHand={enterByHand}
+              />
+              <ByHandButton onClick={enterByHand} />
+            </div>
+            <RecentMeals meals={recent} onPick={(meal) => open("Log again", mealAgain(meal, chosenDate()))} />
+          </>
         )}
       </div>
       {reviewing &&
@@ -272,11 +292,12 @@ export function LogBox({
                 foods={foods}
                 heading={
                   draft.typed === undefined
-                    ? "Log again"
+                    ? draft.heading
                     : reviewCount > 1
                       ? `Meal ${draft.position + 1} of ${reviewCount}. Review and save each one.`
                       : "Review before saving"
                 }
+                startByHand={draft.typed === undefined && draft.byHand}
                 discardLabel={draft.typed === undefined ? "Cancel" : "Discard"}
                 onSave={(edited) => save(draft, edited)}
                 onDiscard={() => removeDraft(draft.id)}

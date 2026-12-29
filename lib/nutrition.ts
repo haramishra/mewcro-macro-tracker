@@ -83,9 +83,14 @@ const OPTIONAL_ON_LABEL = [
 ] as const;
 const orList = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
+/** Says what the label leaves out, because it counts as 0. Null when nothing is missing. */
+export function labelNote(label: Record<(typeof OPTIONAL_ON_LABEL)[number][0], number | null>): string | null {
+  const missing = OPTIONAL_ON_LABEL.filter(([key]) => label[key] === null).map(([, name]) => name);
+  return missing.length ? `The label doesn't give ${orList.format(missing)}` : null;
+}
+
 /** One serving of a saved food as a new meal. What the label leaves out counts as 0, and the item says so. */
 export function foodToMeal(food: Food, meal_type: MealType, eaten_on: string): MealInput {
-  const missing = OPTIONAL_ON_LABEL.filter(([key]) => food[key] === null).map(([, name]) => name);
   return {
     title: food.name,
     raw_text: food.name,
@@ -97,7 +102,7 @@ export function foodToMeal(food: Food, meal_type: MealType, eaten_on: string): M
         quantity: `1 ${food.serving_name}`,
         grams: food.serving_grams,
         ...mapNutrients((key) => food[key] ?? 0),
-        assumption: missing.length ? `The label doesn't give ${orList.format(missing)}` : null,
+        assumption: labelNote(food),
       },
     ],
   };
@@ -111,6 +116,15 @@ export function mealAgain({ raw_text, title, meal_type, items }: RecentMeal, eat
 /** What the editor has for each item. `added` is the text it came from, when it was added to the meal later. */
 export type EditedItem = { item: Item; added?: string };
 
+/** One item as a new meal, named after it. */
+export const itemToMeal = (item: Item, meal_type: MealType, eaten_on: string): MealInput => ({
+  title: item.name,
+  raw_text: item.name,
+  meal_type,
+  eaten_on,
+  items: [item],
+});
+
 /** The meal with its edited items. The title and the person's words grow with what was added. */
 export function withItems(meal: MealInput, edited: EditedItem[]): MealInput {
   const added = edited.filter((row) => row.added !== undefined);
@@ -120,8 +134,8 @@ export function withItems(meal: MealInput, edited: EditedItem[]): MealInput {
   const title = added.length < edited.length ? [meal.title] : [];
   return {
     ...meal,
-    title: [...title, ...added.map((row) => row.item.name)].join(", ").slice(0, 200),
-    raw_text: [...new Set([meal.raw_text, ...added.map((row) => row.added)])].join(", ").slice(0, MAX_MEAL_TEXT),
+    title: [...title, ...added.map((row) => row.item.name)].filter(Boolean).join(", ").slice(0, 200),
+    raw_text: [...new Set([meal.raw_text, ...added.map((row) => row.added)])].filter(Boolean).join(", ").slice(0, MAX_MEAL_TEXT),
     items,
   };
 }

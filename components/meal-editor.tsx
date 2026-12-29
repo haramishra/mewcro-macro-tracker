@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, PencilLine } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { analyzeMeal } from "@/lib/analyze";
 import { num } from "@/lib/format";
@@ -10,6 +10,7 @@ import { quickLog, type FoodIndex } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, MEAL_TYPES, type Item, type MealInput, type MealType } from "@/lib/schemas";
 import { Problem } from "./field";
 import { NumberInput } from "./number-input";
+import { ScanFood } from "./scan-food";
 import { Button } from "./ui/button";
 
 const FIELDS: { key: Nutrient; label: string; name: string }[] = [
@@ -24,7 +25,34 @@ const FIELDS: { key: Nutrient; label: string; name: string }[] = [
 ];
 
 /** `base` is the item before its weight was changed, so weights scale from the original numbers. */
-type Row = EditedItem & { id: number; base: Item };
+type Row = EditedItem & {
+  id: number;
+  base: Item;
+  /** Its name and amount are typed here, and its weight changes none of the other numbers. */
+  byHand?: boolean;
+};
+
+const BLANK: Item = {
+  name: "",
+  quantity: "",
+  grams: 0,
+  calories: 0,
+  protein_g: 0,
+  carbs_g: 0,
+  fat_g: 0,
+  fiber_g: 0,
+  sugar_g: 0,
+  saturated_fat_g: 0,
+  sodium_mg: 0,
+  assumption: null,
+};
+
+/** A food typed in by hand goes by its name, in place of the words it would have come from. */
+const finished = ({ item, added, byHand }: Row): EditedItem => {
+  if (!byHand) return { item, added };
+  const name = item.name.trim();
+  return { item: { ...item, name, quantity: item.quantity.trim() || "1 serving" }, added: name };
+};
 
 export function MealEditor({
   meal,
@@ -35,6 +63,7 @@ export function MealEditor({
   onDiscard,
   foods = null,
   startAdding = false,
+  startByHand = false,
   className,
 }: {
   meal: MealInput;
@@ -47,23 +76,37 @@ export function MealEditor({
   foods?: FoodIndex | null;
   /** Opens with the cursor in the box for adding food. */
   startAdding?: boolean;
+  /** Opens with an empty food to fill in. */
+  startByHand?: boolean;
   className?: string;
 }) {
   const id = useId();
   const [mealType, setMealType] = useState(meal.meal_type);
   const [eatenOn, setEatenOn] = useState(meal.eaten_on);
-  const [rows, setRows] = useState<Row[]>(() => meal.items.map((item, i) => ({ id: i, item, base: item })));
+  const [rows, setRows] = useState<Row[]>(() => [
+    ...meal.items.map((item, i) => ({ id: i, item, base: item })),
+    ...(startByHand ? [{ id: meal.items.length, item: BLANK, base: BLANK, byHand: true }] : []),
+  ]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [addText, setAddText] = useState("");
   const [adding, setAdding] = useState(false);
   const [addProblem, setAddProblem] = useState("");
 
-  const edited = withItems(meal, rows);
+  const edited = withItems(meal, rows.map(finished));
   const totals = sumTotals(edited.items);
 
   const change = (rowId: number, update: (row: Row) => Row) =>
     setRows((current) => current.map((row) => (row.id === rowId ? update(row) : row)));
+
+  const rename = (rowId: number, words: Partial<Pick<Item, "name" | "quantity">>) =>
+    change(rowId, (row) => ({ ...row, item: { ...row.item, ...words } }));
+
+  const append = (items: Item[], from: Pick<Row, "added" | "byHand">) =>
+    setRows((current) => {
+      const next = Math.max(-1, ...current.map((row) => row.id)) + 1;
+      return [...current, ...items.map((item, i) => ({ id: next + i, item, base: item, ...from }))];
+    });
 
   /** Only puts the food in the list. Like every other edit here, it's kept by saving the meal. */
   async function add(event: FormEvent) {
@@ -76,11 +119,7 @@ export function MealEditor({
       const quick = foods && quickLog(text, foods, { today, mealType });
       const result = quick ? { ok: true as const, drafts: [quick] } : await analyzeMeal(text);
       if (result.ok) {
-        const items = result.drafts.flatMap((draft) => draft.items);
-        setRows((current) => {
-          const next = Math.max(-1, ...current.map((row) => row.id)) + 1;
-          return [...current, ...items.map((item, i) => ({ id: next + i, item, base: item, added: text }))];
-        });
+        append(result.drafts.flatMap((draft) => draft.items), { added: text });
         setAddText("");
       } else setAddProblem(result.error);
     } catch {
@@ -91,6 +130,7 @@ export function MealEditor({
 
   async function save() {
     if (addText.trim()) return setAddProblem("This isn't in the meal yet. Add it or clear the box, then save.");
+    if (edited.items.some((item) => !item.name)) return setProblem("Name each food you entered, or remove it.");
     if (!eatenOn || eatenOn > today) return setProblem("Choose today or an earlier date.");
     setBusy(true);
     setProblem("");
@@ -103,7 +143,7 @@ export function MealEditor({
     <section aria-labelledby={`${id}-title`} className={className}>
       <p className="text-sm text-soft">{heading}</p>
       <h3 id={`${id}-title`} className="display text-2xl leading-tight break-words">
-        {edited.title}
+        {edited.title || "New meal"}
       </h3>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
@@ -141,31 +181,52 @@ export function MealEditor({
 
       {/* A container, so the columns follow the width of the card and not the window. */}
       <ul className="@container mt-5 border-t">
-        {rows.map(({ id: rowId, item }) => (
+        {rows.map(({ id: rowId, item, byHand }) => (
           <li key={rowId} className="border-b py-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-semibold break-words">
-                  {item.name}
-                  {caloriesLookOff(item) && (
-                    <span
-                      className="ml-2 inline-block rounded-sm bg-fill-strong px-2 py-0.5 text-xs font-medium whitespace-nowrap"
-                      title="The calories don't match the protein, carbs and fat"
-                    >
-                      Check this
-                    </span>
-                  )}
-                </p>
-                <p className="text-sm break-words text-soft">
-                  {item.quantity}
-                  {item.assumption && ` · ${item.assumption}`}
-                </p>
-              </div>
+              {byHand ? (
+                <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-2">
+                  <label className="text-xs text-soft">
+                    Food
+                    <input
+                      className="field mt-1 block h-10 px-2 font-semibold"
+                      maxLength={100}
+                      placeholder="Poha"
+                      autoComplete="off"
+                      autoFocus
+                      value={item.name}
+                      onChange={(event) => rename(rowId, { name: event.target.value })}
+                    />
+                  </label>
+                  <label className="text-xs text-soft">
+                    Amount
+                    <input
+                      className="field mt-1 block h-10 px-2"
+                      maxLength={40}
+                      placeholder="1 bowl"
+                      autoComplete="off"
+                      value={item.quantity}
+                      onChange={(event) => rename(rowId, { quantity: event.target.value })}
+                    />
+                  </label>
+                </div>
+              ) : (
+                <div className="min-w-0">
+                  <p className="font-semibold break-words">
+                    {item.name}
+                    {caloriesLookOff(item) && <CheckThis />}
+                  </p>
+                  <p className="text-sm break-words text-soft">
+                    {item.quantity}
+                    {item.assumption && ` · ${item.assumption}`}
+                  </p>
+                </div>
+              )}
               <Button
                 variant="link"
                 size="text"
-                className="-mt-1.5"
-                aria-label={`Remove ${item.name}`}
+                className={byHand ? "mt-5.5" : "-mt-1.5"}
+                aria-label={`Remove ${item.name || "this food"}`}
                 onClick={() => setRows((current) => current.filter((row) => row.id !== rowId))}
               >
                 Remove
@@ -176,9 +237,15 @@ export function MealEditor({
                 Weight g
                 <NumberInput
                   className="field mt-1 block h-10 px-2 font-semibold"
-                  aria-label={`${item.name}, weight in grams. Changes all its numbers.`}
+                  aria-label={`${item.name || "New food"}, weight in grams.${byHand ? "" : " Changes all its numbers."}`}
                   value={item.grams}
-                  onValue={(grams) => change(rowId, (row) => ({ ...row, item: scaleItem(row.base, grams) }))}
+                  onValue={(grams) =>
+                    change(rowId, (row) =>
+                      row.byHand
+                        ? { ...row, item: { ...row.item, grams } }
+                        : { ...row, item: scaleItem(row.base, grams) }
+                    )
+                  }
                 />
               </label>
               {FIELDS.map(({ key, label, name }) => (
@@ -186,7 +253,7 @@ export function MealEditor({
                   {label}
                   <NumberInput
                     className="field mt-1 block h-10 px-2"
-                    aria-label={`${item.name}, ${name}`}
+                    aria-label={`${item.name || "New food"}, ${name}`}
                     value={item[key]}
                     onValue={(value) =>
                       change(rowId, (row) => {
@@ -198,12 +265,23 @@ export function MealEditor({
                 </label>
               ))}
             </div>
+            {byHand && (
+              <p className="mt-3 text-sm text-soft">
+                {item.calories > 0 && item.protein_g + item.carbs_g + item.fat_g === 0
+                  ? "Without protein, carbs and fat, only its calories count towards your day."
+                  : caloriesLookOff(item)
+                    ? "The calories don't match the protein, carbs and fat. Worth a second look."
+                    : item.grams > 0
+                      ? "Next time you can log it by name, without AI."
+                      : "The weight is optional. With it, you can log this by name next time, without AI."}
+              </p>
+            )}
           </li>
         ))}
         {rows.length === 0 && <li className="border-b py-4 text-soft">Every item has been removed.</li>}
       </ul>
 
-      <form onSubmit={add} className="border-b py-4">
+      <form onSubmit={add} className="pt-4">
         <label htmlFor={`${id}-add`} className="text-sm font-medium">
           Add food
         </label>
@@ -233,6 +311,15 @@ export function MealEditor({
           <Problem>{addProblem}</Problem>
         </div>
       </form>
+      <div className="flex flex-wrap gap-3 border-b pt-3 pb-4">
+        <ScanFood
+          disabled={busy || adding}
+          addLabel={(item) => `Add ${num(item.calories)} kcal`}
+          onAdd={(item) => append([item], { added: item.name })}
+          onByHand={() => append([BLANK], { byHand: true })}
+        />
+        <ByHandButton disabled={busy || adding} onClick={() => append([BLANK], { byHand: true })} />
+      </div>
 
       <div className="flex items-baseline justify-between gap-3 pt-4" aria-live="polite">
         <span className="title">Meal total</span>
@@ -258,3 +345,20 @@ export function MealEditor({
     </section>
   );
 }
+
+/** Shown next to a food whose calories can't be right. */
+const CheckThis = () => (
+  <span
+    className="ml-2 inline-block rounded-sm bg-fill-strong px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+    title="The calories don't match the protein, carbs and fat"
+  >
+    Check this
+  </span>
+);
+
+export const ByHandButton = (props: { disabled?: boolean; onClick: () => void }) => (
+  <Button size="sm" variant="outline" className="gap-2" {...props}>
+    <PencilLine aria-hidden className="size-4" />
+    Enter by hand
+  </Button>
+);

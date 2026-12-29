@@ -107,7 +107,8 @@ function MealRow({ meal, today, foods }: { meal: Meal; today: string; foods: Foo
                   <span className="min-w-0 break-words">
                     <span className="font-medium">{item.name}</span>{" "}
                     <span className="text-sm text-soft">
-                      {item.quantity}, {num(item.grams)} g
+                      {item.quantity}
+                      {item.grams > 0 && `, ${num(item.grams)} g`}
                     </span>
                     {caloriesLookOff(item) && (
                       <span className="ml-2 inline-block rounded-sm bg-fill-strong px-2 py-0.5 text-xs font-medium">Check this</span>
