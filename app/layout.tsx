@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
@@ -15,7 +16,9 @@ export const viewport: Viewport = { themeColor: "#f4f2f1", colorScheme: "light",
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${archivo.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <ClerkProvider signInUrl="/login">{children}</ClerkProvider>
+      </body>
     </html>
   );
 }

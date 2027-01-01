@@ -1,5 +1,6 @@
 "use server";
 
+import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import type { Result } from "@/lib/local/actions";
 import { profileSchema, type Profile } from "@/lib/schemas";
@@ -9,15 +10,14 @@ const fail = (error: string): Result => ({ ok: false, error });
 
 /** End of onboarding: saves the plan and the first weigh-in. */
 export async function createProfile(input: Profile): Promise<Result> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) {
+  const { userId } = await auth();
+  if (!userId) {
     return fail("You're signed out. Open the login page in another tab, sign in, then try again here.");
   }
-  const userId = data.claims.sub;
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
 
+  const supabase = createClient();
   // The weigh-in goes first: if the profile then fails, a retry repeats it safely.
   const { error: weighInError } = await supabase
     .from("weigh_ins")

@@ -9,13 +9,13 @@ calories, protein, carbs, fat and fiber.
 - **Works offline.** Data lives in IndexedDB and syncs to Supabase in the background. AI estimates and barcode lookups need a connection.
 - **See trends.** Progress and trends pages, and a day's nutrition as an image to share.
 
-Built with Next.js, React, Tailwind CSS, Supabase and the Gemini API.
+Built with Next.js, React, Tailwind CSS, Supabase, Clerk and the Gemini API.
 
 Nutrition numbers are estimates, not medical advice.
 
 ## Run it yourself
 
-You need Node.js 22 or later, a [Supabase](https://supabase.com) project and a
+You need Node.js 22 or later, a [Supabase](https://supabase.com) project, a [Clerk](https://clerk.com) app and a
 [Gemini API key](https://aistudio.google.com/apikey).
 
 1. Install the dependencies and create your settings file:
@@ -29,16 +29,20 @@ You need Node.js 22 or later, a [Supabase](https://supabase.com) project and a
 
 3. Create the tables. In the Supabase SQL editor, run each file in `supabase/migrations`, oldest first.
 
-4. In Supabase's authentication settings:
-   - Add `http://localhost:3000/auth/callback` to the allowed redirect URLs, plus the same path on your own domain if you deploy.
-   - **Turn off new sign-ups.** The app has no sign-up page, but the Supabase key is public, so anyone could
+4. Set up sign-in in the [Clerk dashboard](https://dashboard.clerk.com):
+   - Under **User & authentication**, turn on sign-in with an **email verification code** and turn off passwords.
+   - Set **Access mode** to **Invite-only**. The app has no sign-up page, but the Clerk key is public, so anyone could
      otherwise create an account through the API and use up your Gemini quota.
-   - Add a user for yourself.
+   - Add a user for yourself under **Users**.
 
-5. Start the app with `npm run dev` and open <http://localhost:3000>. Sign in, or use "Set or reset password" to
-   choose a password by email.
+5. Let Supabase accept Clerk's sessions:
+   - Turn on [Clerk's Supabase integration](https://dashboard.clerk.com/setup/supabase) and copy the Clerk domain it shows.
+   - In Supabase, under **Authentication → Sign In / Providers → Third-Party Auth**, add Clerk with that domain.
+   - Turn off new sign-ups in Supabase too. The app doesn't use Supabase's own accounts.
 
-To deploy, set the same four environment variables on your host.
+6. Start the app with `npm run dev` and open <http://localhost:3000>. Enter your email, then the code you're sent.
+
+To deploy, set the same environment variables on your host.
 
 ### Good to know
 

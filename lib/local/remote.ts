@@ -1,5 +1,6 @@
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { getToken } from "@clerk/nextjs";
 import { WEIGHT_TRACKING } from "../features";
+import { userIdIn } from "../session";
 import { createClient } from "../supabase/client";
 import { fetchFoods, fetchMeals, fetchProfile, fetchWeighIns } from "../tables";
 import type { Queued, Tables } from "./db";
@@ -20,10 +21,9 @@ const KEY_COLUMN = { meals: "id", foods: "id", weigh_ins: "weighed_on", profile:
 /** Talks to Supabase straight from the browser. Row level security keeps everyone to their own rows. */
 export const supabaseRemote: Remote = {
   async userId() {
-    const { data, error } = await createClient().auth.getSession();
-    if (data.session) return data.session.user.id;
-    if (isAuthRetryableFetchError(error)) throw error;
-    return null;
+    // Throws without a connection, so being offline never looks like being signed out.
+    const token = await getToken();
+    return token ? userIdIn(token) : null;
   },
 
   async push({ table, key, row }, userId) {

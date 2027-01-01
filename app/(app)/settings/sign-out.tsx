@@ -1,15 +1,16 @@
 "use client";
 
+import { useClerk } from "@clerk/nextjs";
 import { useState } from "react";
 import { Problem } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/format";
 import { getOutbox } from "@/lib/local/store";
 import { forgetDevice } from "@/lib/local/sync";
-import { createClient } from "@/lib/supabase/client";
 
 /** Also removes everything from this device. */
 export function SignOut() {
+  const clerk = useClerk();
   const [unsent, setUnsent] = useState(0);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -18,8 +19,10 @@ export function SignOut() {
     setBusy(true);
     setProblem("");
     try {
-      const { error } = await createClient().auth.signOut();
-      if (error) throw error;
+      // Without a connection, Clerk would wait for one instead of failing.
+      if (!navigator.onLine || !clerk.loaded) throw new Error("Offline");
+      // The callback replaces Clerk's own redirect, which would come before this device is cleared.
+      await clerk.signOut(() => {});
       // The service worker's copies of the screens. See public/sw.js.
       if ("caches" in window) await caches.delete("mewcro-pages");
       await forgetDevice();

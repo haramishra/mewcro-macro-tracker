@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import * as z from "zod";
 import type { AnalyzeResult } from "@/lib/analyze";
 import { longDate, todayIso } from "@/lib/dates";
@@ -18,15 +19,14 @@ export async function POST(request: Request) {
 const fail = (error: string): AnalyzeResult => ({ ok: false, error });
 
 async function analyze(body: unknown): Promise<AnalyzeResult> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims) return fail("You're signed out. Open the login page in another tab, sign in, then try again here.");
+  const { userId } = await auth();
+  if (!userId) return fail("You're signed out. Open the login page in another tab, sign in, then try again here.");
   const parsed = z.object({ text: z.string().trim().min(1).max(MAX_MEAL_TEXT) }).safeParse(body);
   if (!parsed.success) return fail(`Describe what you ate in 1 to ${MAX_MEAL_TEXT} characters.`);
   const { text } = parsed.data;
 
   try {
-    const foods = await fetchFoods(supabase);
+    const foods = await fetchFoods(createClient());
     const analysis = await estimateMeals(text, foods);
     const meals = analysis.meals.filter((meal) => meal.items.length > 0);
     if (!analysis.is_food || meals.length === 0) {
