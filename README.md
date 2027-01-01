@@ -32,17 +32,17 @@ You need Node.js 22 or later, a [Supabase](https://supabase.com) project, a [Cle
    When you update the app, run any new ones before you deploy it.
 
 4. Set up sign-in in the [Clerk dashboard](https://dashboard.clerk.com):
-   - Under **User & authentication**, turn on sign-in with an **email verification code** and turn off passwords.
-   - Set **Access mode** to **Invite-only**. The app has no sign-up page, but the Clerk key is public, so anyone could
-     otherwise create an account through the API and use up your Gemini quota.
-   - Add a user for yourself under **Users**.
+   - Under **User & authentication**, turn on sign-up and sign-in with an **email verification code** and turn off
+     passwords. Otherwise signing up asks for a password that signing in never uses.
+   - Anyone can sign up at `/signup` and use your Gemini quota. To keep the app to yourself, set **Access mode** to
+     **Invite-only** and add a user for yourself under **Users**.
 
 5. Let Supabase accept Clerk's sessions:
    - Turn on [Clerk's Supabase integration](https://dashboard.clerk.com/setup/supabase) and copy the Clerk domain it shows.
    - In Supabase, under **Authentication → Sign In / Providers → Third-Party Auth**, add Clerk with that domain.
    - Turn off new sign-ups in Supabase too. The app doesn't use Supabase's own accounts.
 
-6. Start the app with `npm run dev` and open <http://localhost:3000>. Enter your email, then the code you're sent.
+6. Start the app with `npm run dev` and open <http://localhost:3000>. Sign up with your email, then enter the code you're sent.
 
 To deploy, set the same environment variables on your host.
 

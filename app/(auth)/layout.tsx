@@ -1,10 +1,7 @@
-import type { Metadata } from "next";
 import { Level } from "@/components/level";
-import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Sign in" };
-
-export default function LoginPage() {
+/** What the sign-in and sign-up forms sit on. */
+export default function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <main className="relative isolate min-h-dvh lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] lg:items-center">
       <Level
@@ -21,12 +18,7 @@ export default function LoginPage() {
           </div>
         }
       />
-      <div className="px-4 pt-60 pb-10 sm:mx-auto sm:max-w-md lg:col-start-2 lg:mx-0 lg:max-w-none lg:px-12 lg:py-10">
-        <div className="rounded-[1.75rem] bg-card p-6 sm:p-8">
-          <h1 className="title mb-6">Sign in to mewcro</h1>
-          <LoginForm />
-        </div>
-      </div>
+      <div className="flex justify-center px-4 pt-60 pb-10 lg:col-start-2 lg:px-12 lg:py-10">{children}</div>
     </main>
   );
 }

@@ -2,20 +2,24 @@ import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * Sends signed-out visitors to /login, and signed-in ones away from it. Only when a page is opened: the
- * session cookie lasts a minute, and Clerk can only renew it then. Anything else, such as the service worker
- * fetching the screens, can look signed out when it isn't. Those screens are empty, and everything that
- * returns someone's data checks who is asking itself.
+ * Sends signed-out visitors to /login, and signed-in ones away from it and /signup. Only when a page is
+ * opened: the session cookie lasts a minute, and Clerk can only renew it then. Anything else, such as the
+ * service worker fetching the screens, can look signed out when it isn't. Those screens are empty, and
+ * everything that returns someone's data checks who is asking itself.
  */
 export const proxy = clerkMiddleware(
   async (auth, request) => {
     if (!isPageOpening(request)) return;
     const { userId } = await auth();
-    const onLogin = request.nextUrl.pathname === "/login";
-    if (Boolean(userId) === onLogin) return NextResponse.redirect(new URL(userId ? "/" : "/login", request.url));
+    if (Boolean(userId) === isAuthPage(request)) {
+      return NextResponse.redirect(new URL(userId ? "/" : "/login", request.url));
+    }
   },
-  { signInUrl: "/login" }
+  { signInUrl: "/login", signUpUrl: "/signup" }
 );
+
+/** Also the steps below them, such as /signup/verify-email-address. */
+const isAuthPage = (request: NextRequest) => /^\/(login|signup)(\/|$)/.test(request.nextUrl.pathname);
 
 /** The same test Clerk uses to decide if it can renew the session. */
 function isPageOpening(request: NextRequest) {

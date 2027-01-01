@@ -81,6 +81,7 @@ function Status({ state }: { state: ReturnType<typeof getSyncState> }) {
             {message}
             {state === "signed-out" && (
               // A full load, because the login page belongs to a new session.
+              // eslint-disable-next-line @next/next/no-html-link-for-pages
               <a className="underline" href="/login">
                 Sign in
               </a>
