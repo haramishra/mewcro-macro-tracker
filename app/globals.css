@@ -98,6 +98,18 @@
   initial-value: 0;
 }
 
+/* How far the two waves in `.slosh` lean, from -1 to 1. */
+@property --tilt {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@property --chop {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 @media (prefers-contrast: more) {
   :root {
     --muted-foreground: oklch(0.35 0.012 50);
@@ -243,6 +255,49 @@
   transition: opacity 300ms ease-out;
 }
 
+/* The same screen in CSS alone, for <StreamedOpening>. The two waves take different times, so they don't look looped. */
+.slosh {
+  --level: 0.48;
+  /* No waves until there is some water. */
+  --wave: calc(min(1, var(--level) * 4) * 1.75rem);
+  animation:
+    pour 1400ms var(--ease-fluid) both,
+    tilt 1100ms ease-in-out infinite alternate,
+    chop 730ms ease-in-out infinite alternate;
+}
+@keyframes tilt {
+  from {
+    --tilt: -1;
+  }
+  to {
+    --tilt: 1;
+  }
+}
+@keyframes chop {
+  from {
+    --chop: 0.3;
+  }
+  to {
+    --chop: -0.3;
+  }
+}
+/* Waits like `.opening` does, but the red behind it is there from the start because the form has it too. */
+.slosh-face {
+  animation: appear 200ms ease-out 250ms both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* Fades out on top of what it was covering. */
+::view-transition-group(.opening) {
+  z-index: 20;
+}
+::view-transition-old(.opening) {
+  animation: leave 300ms ease-out both;
+}
+
 /* Entrances. Each one moves the thing the number is about, from where it is measured. */
 .rise {
   transform-box: fill-box;
@@ -334,6 +389,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .level-sheet,
+  .slosh,
   .rise,
   .sink,
   .stretch,

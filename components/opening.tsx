@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Level } from "./level";
-import { LogoMark } from "./logo";
+import { OpeningFace } from "./opening-face";
 
 /** Where the water goes back and forth between. */
 const LEVELS = [0.36, 0.6];
@@ -39,16 +39,13 @@ export function Opening({ isReady, isUnreachable }: { isReady: boolean; isUnreac
         level={LEVELS[side]}
         className="size-full"
         face={
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 text-center">
-            <span className="grid size-24 place-items-center rounded-3xl bg-card">
-              <LogoMark className="size-14" />
-            </span>
-            <p className="display max-w-md text-2xl leading-tight text-balance sm:text-3xl">
-              {isUnreachable
+          <OpeningFace
+            text={
+              isUnreachable
                 ? "Can't reach the server. Connect once to load your data, and after that it works offline."
-                : "Loading your meals…"}
-            </p>
-          </div>
+                : "Loading your meals…"
+            }
+          />
         }
       />
     </div>
