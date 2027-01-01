@@ -14,7 +14,7 @@ import { SavedElsewhere } from "./saved-elsewhere";
 import { Button } from "./ui/button";
 import { useData, useToday } from "./use-data";
 
-type Key = Exclude<keyof FoodInput, "id">;
+type Key = Exclude<keyof FoodInput, "id" | "source" | "barcode" | "said">;
 type Draft = Record<Key, string>;
 
 const REQUIRED = [
@@ -156,6 +156,8 @@ function FoodRow({ food, today }: { food: Food; today: string }) {
           <p className="text-xl leading-snug font-semibold break-words">{food.name}</p>
           <p className="text-sm break-words text-soft">
             Per {food.serving_name} ({amount(food.serving_grams)} g)
+            {food.source === "scan" && " · Scanned"}
+            {food.source === "meal" && " · From a meal you logged"}
           </p>
         </div>
         <dl className="grid grid-cols-4 gap-x-2 lg:grid-cols-[repeat(4,5rem)] lg:text-right">
@@ -252,7 +254,9 @@ function FoodForm({ food, onDone }: { food?: Food; onDone: () => void }) {
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    const parsed = foodSchema.safeParse(toInput(draft, food?.id));
+    // Whatever it came from, the person has now checked it.
+    const origin = { source: "label", barcode: food?.barcode ?? null, said: food?.said ?? null } as const;
+    const parsed = foodSchema.safeParse({ ...toInput(draft, food?.id), ...origin });
     if (!parsed.success) {
       const found: Partial<Record<Key, string>> = {};
       for (const issue of parsed.error.issues) found[issue.path[0] as Key] ??= issue.message;

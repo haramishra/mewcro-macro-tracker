@@ -3,13 +3,13 @@
 import { PencilLine } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { analyzeMeal } from "@/lib/analyze";
+import { readMeal } from "@/lib/analyze";
 import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
 import { deleteMeal, saveMeal } from "@/lib/local/actions";
 import { newId } from "@/lib/local/store";
 import { itemToMeal, mealAgain, sumTotals, type RecentMeal } from "@/lib/nutrition";
-import { quickLog, type FoodIndex } from "@/lib/quick-log";
+import { quickLog, splitLog, type FoodIndex, type SplitLog } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, type Item, type MealInput } from "@/lib/schemas";
 import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
@@ -84,6 +84,8 @@ export function LogBox({
     const meal = quickLog(text, foods, { today: todayIso(), mealType: mealTypeAt() });
     return meal && !isToday ? { ...meal, eaten_on: viewedDate } : meal;
   }, [foods, text, isToday, viewedDate]);
+  // The foods that don't need AI, when others in the text do.
+  const split = useMemo(() => (quick || !text.trim() ? null : splitLog(text, foods, todayIso())), [foods, text, quick]);
   const found = useMemo(() => findRecent(recent, text), [recent, text]);
 
   function clearStatus() {
@@ -95,7 +97,7 @@ export function LogBox({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (quick) logQuick(quick, text);
-    else analyze();
+    else analyze(split);
   }
 
   /** `typed` is the text it was read from or found with. A scanned food has none, and leaves the text alone. */
@@ -125,12 +127,13 @@ export function LogBox({
     setUndo(undone);
   }
 
-  async function analyze() {
+  /** Without `known`, AI reads all of the text. */
+  async function analyze(known: SplitLog | null = null) {
     if (busy || reviewing || !text.trim()) return;
     setBusy(true);
     clearStatus();
     try {
-      const result = await analyzeMeal(text);
+      const result = await readMeal(text, known, { today: todayIso(), mealType: mealTypeAt() });
       // On "Today" the text can still name another day, such as "Monday's lunch".
       if (result.ok) {
         const read = result.drafts.map((meal, position) => ({
@@ -141,6 +144,7 @@ export function LogBox({
         }));
         setDrafts(read);
         setReviewCount(result.drafts.length);
+        setProblem(result.problem ?? "");
       } else setProblem(result.error);
     } catch {
       setProblem("Couldn't reach the server. Your text is still here.");
@@ -236,9 +240,10 @@ export function LogBox({
                   setDrafts([{ id: newId(), position: 0, typed: text, meal: quick }]);
                   setReviewCount(1);
                 }}
-                onAskAi={analyze}
+                onAskAi={() => analyze()}
               />
             )}
+            {split && !locked && <SplitPreview split={split} onAskAi={() => analyze()} />}
             <div className="flex items-center justify-between gap-3 p-2">
               <ScanFood
                 iconOnly
@@ -372,6 +377,27 @@ function QuickPreview({
         </Button>
         <Button variant="link" size="text" onClick={onAskAi}>
           Ask AI
+        </Button>
+      </p>
+    </div>
+  );
+}
+
+/** Which foods are known and what is left for AI, so a wrong match is easy to spot. */
+function SplitPreview({ split, onAskAi }: { split: SplitLog; onAskAi: () => void }) {
+  return (
+    <div className="mx-4 border-t pt-3 text-sm text-soft">
+      <p className="break-words">
+        Already known:{" "}
+        <span className="text-ink">{split.items.map((item) => `${item.name} (${item.quantity})`).join(", ")}</span>
+      </p>
+      <p className="mt-1 break-words">
+        For AI: <span className="text-ink">{split.rest}</span>
+      </p>
+      <p className="flex items-center gap-5">
+        Not right?
+        <Button variant="link" size="text" onClick={onAskAi}>
+          Ask AI about all of it
         </Button>
       </p>
     </div>

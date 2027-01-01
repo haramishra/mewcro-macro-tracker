@@ -34,7 +34,10 @@ export const supabaseRemote: Remote = {
     if (!error) return null;
     // These can work later: no connection, an expired session, too many requests, or a server in trouble.
     if (status < 400 || status >= 500 || [401, 408, 429].includes(status)) throw new Error(error.message);
-    return error.code === "23505" && table === "foods" ? "You already have a food with that name." : error.message;
+    if (error.code !== "23505" || table !== "foods") return error.message;
+    // Another device added it first. Nobody asked for this one, so there's nothing to report, and the next pull replaces it.
+    if (row?.source === "scan" || row?.source === "meal") return null;
+    return "You already have a food with that name.";
   },
 
   async pull() {

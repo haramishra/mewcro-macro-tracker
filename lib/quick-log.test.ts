@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { knownFoods } from "./known-foods";
+import { foodsToAdd, knownFoods } from "./known-foods";
 import { caloriesLookOff, scaleItem } from "./nutrition";
-import { indexFoods, quickLog, readQuantity } from "./quick-log";
+import { indexFoods, joinLog, quickLog, readQuantity, splitLog } from "./quick-log";
 import { mealInputSchema, type Food, type Item } from "./schemas";
 import { staples } from "./staples";
 
@@ -136,6 +136,46 @@ describe("what goes to AI", () => {
   ])("%j", (text) => expect(log(text)).toBeNull());
 });
 
+const split = (text: string) => {
+  const found = splitLog(text, STAPLES, TODAY);
+  return found && [found.items.map(({ name, grams }) => `${name} ${grams}`), found.rest];
+};
+
+describe("splitting off what AI doesn't need", () => {
+  it.each([
+    ["2 eggs, 200g rice, 1 katori dal, 1 banana and 1 dragonfruit tart", [["Boiled egg 100", "Rice 200", "Dal 150", "Banana 118"], "1 dragonfruit tart"]],
+    ["rice, dal, pizza, curd", [["Rice 99", "Dal 150", "Curd 150"], "pizza"]],
+    ["Domino's Pizza (2 slices, no cheese)\n2 eggs", [["Boiled egg 100"], "Domino's Pizza (2 slices, no cheese)"]],
+    ["2 rotis with dal, curd, pizza", [["Roti 72", "Dal 150", "Curd 150"], "pizza"]],
+    ["pizza, one and a half katori dal", [["Dal 225"], "pizza"]],
+    ["pizza, tea with milk and sugar", [["Chai 150"], "pizza"]],
+    ["Dinner: 2 eggs, pizza", [["Boiled egg 100"], "pizza"]],
+  ])("splits %j", (text, expected) => expect(split(text)).toEqual(expected));
+
+  it.each([
+    ["1 egg and cheese sandwich, 100g rice", [["Rice 100"], "1 egg and cheese sandwich"]],
+    ["mac and cheese, 100g rice", [["Rice 100"], "mac and cheese"]],
+    ["salad with cucumber, tomato, 100g rice", [["Rice 100"], "salad with cucumber, tomato"]],
+    ["2 eggs, no oil, 100g rice", [["Rice 100"], "2 eggs, no oil"]],
+  ])("keeps what belongs together in %j", (text, expected) => expect(split(text)).toEqual(expected));
+
+  it.each([
+    "pizza", "2 eggs, 200g rice", "breakfast 2 eggs, lunch 1 pizza", "2 eggs, pizza, 200g", "monday 2 eggs, pizza",
+    "2 eggs in the morning, pizza", "2 eggs, pizza, shared with a friend", "2 eggs, pizza, 50g each", "",
+  ])("leaves %j whole", (text) => expect(split(text)).toBeNull());
+
+  it("puts the meal back together", () => {
+    const text = "yesterday 2 eggs, pizza";
+    const pizza = { title: "Pizza", raw_text: "pizza", meal_type: "snack" as const, eaten_on: TODAY, items: [item({ name: "Pizza" })] };
+    const now = { today: TODAY, mealType: "lunch" as const };
+    const known = splitLog(text, STAPLES, TODAY)!;
+    const [meal] = joinLog(known, [pizza], text, now);
+    expect(meal).toMatchObject({ title: "Boiled egg, Pizza", raw_text: text, meal_type: "snack", eaten_on: "2026-03-14" });
+    expect(meal.items.map(({ name, calories }) => [name, calories])).toEqual([["Boiled egg", 155], ["Pizza", 300]]);
+    expect(joinLog(known, [], text, now)).toMatchObject([{ title: "Boiled egg", meal_type: "lunch" }]);
+  });
+});
+
 describe("learning from logged meals", () => {
   const bhurji = item({ said: "paneer bhurji" });
 
@@ -179,6 +219,43 @@ describe("saved foods", () => {
     expect(read("2 scoops muscleblaze whey", [], [whey])).toEqual([["MuscleBlaze Whey", 64]]);
     const logged = item({ said: "whey", name: whey.name, quantity: "1 scoop", grams: 32, calories: 99, sugar_g: 2 });
     expect(log("2 scoops whey", [[logged]], [whey])!.items[0]).toMatchObject({ grams: 64, calories: 250, sugar_g: 4 });
+  });
+});
+
+describe("foods added from meals", () => {
+  const add = (items: Item[], saved: Food[] = [], before: Item[] = []) => foodsToAdd(items, before, STAPLES, saved);
+  const stored = (items: Item[]): Food[] => add(items).map((food, i) => ({ ...food, id: `00000000-0000-4000-8000-00000000000${i}` }));
+  const bhurji = item({ said: "bhurji", quantity: "2 katori", grams: 240 });
+
+  it("adds only new ones, per unit", () => {
+    const rice = item({ name: "Rice" });
+    expect(add([rice, item({ name: whey.name }), bhurji, bhurji], [whey])).toMatchObject([
+      { name: "Paneer bhurji", serving_name: "katori", serving_grams: 120, calories: 150, source: "meal", said: "bhurji" },
+    ]);
+    expect(add([item({ quantity: "120 g" })])).toMatchObject([{ serving_name: "serving", serving_grams: 120, calories: 300 }]);
+    expect(add([item({ grams: 0 })])).toEqual([]);
+    expect(add([item({ sugar_g: 9 })])).toMatchObject([{ sugar_g: 6 }]);
+  });
+
+  it("knows them without the meal, by either name", () => {
+    expect(log("1 katori paneer bhurji", [], stored([bhurji]))!.items[0]).toMatchObject({ grams: 120, calories: 150 });
+    expect(log("60g bhurji", [], stored([bhurji]))!.items[0]).toMatchObject({ name: "Paneer bhurji", calories: 75 });
+  });
+
+  it("lets later corrections win, and keeps them", () => {
+    const saved = stored([bhurji]);
+    const corrected = { ...bhurji, calories: 500 };
+    expect(log("2 katori bhurji", [[corrected]], saved)!.items[0].calories).toBe(500);
+    expect(add([corrected], saved)).toMatchObject([{ id: saved[0].id, calories: 250 }]);
+    expect(add([bhurji], saved)).toEqual([]);
+    expect(add([corrected], saved, [corrected])).toEqual([]);
+    expect(add([corrected], [{ ...saved[0], source: "label" }])).toEqual([]);
+  });
+
+  it("doesn't change a starter food, or read a weight with bone", () => {
+    expect(read("1 banana", [], stored([item({ name: "Banana, large", said: "banana", grams: 136 })]))).toEqual([["Banana", 118]]);
+    const mutton = stored([item({ said: "mutton with bone", name: "Mutton", quantity: "200 g", grams: 140 })]);
+    expect(read("200g mutton with bone", [], mutton)).toBeNull();
   });
 });
 

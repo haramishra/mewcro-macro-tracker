@@ -2,11 +2,11 @@
 
 import { ChevronDown, PencilLine } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
-import { analyzeMeal } from "@/lib/analyze";
+import { readMeal } from "@/lib/analyze";
 import { num } from "@/lib/format";
 import type { Result } from "@/lib/local/actions";
 import { caloriesLookOff, scaleItem, sumTotals, withItems, type EditedItem, type Nutrient } from "@/lib/nutrition";
-import { quickLog, type FoodIndex } from "@/lib/quick-log";
+import { quickLog, splitLog, type FoodIndex } from "@/lib/quick-log";
 import { MAX_MEAL_TEXT, MEAL_TYPES, type Item, type MealInput, type MealType } from "@/lib/schemas";
 import { Problem } from "./field";
 import { NumberInput } from "./number-input";
@@ -116,11 +116,15 @@ export function MealEditor({
     setAdding(true);
     setAddProblem("");
     try {
-      const quick = foods && quickLog(text, foods, { today, mealType });
-      const result = quick ? { ok: true as const, drafts: [quick] } : await analyzeMeal(text);
+      const now = { today, mealType };
+      const quick = foods && quickLog(text, foods, now);
+      const result = quick
+        ? { ok: true as const, drafts: [quick], problem: undefined }
+        : await readMeal(text, foods && splitLog(text, foods, today), now);
       if (result.ok) {
         append(result.drafts.flatMap((draft) => draft.items), { added: text });
         setAddText("");
+        setAddProblem(result.problem ?? "");
       } else setAddProblem(result.error);
     } catch {
       setAddProblem("Couldn't reach the server. Your text is still here.");

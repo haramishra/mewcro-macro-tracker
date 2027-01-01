@@ -1,10 +1,27 @@
 import { getToken } from "@clerk/nextjs";
-import type { MealInput } from "./schemas";
+import { joinLog, type SplitLog } from "./quick-log";
+import type { MealInput, MealType } from "./schemas";
 
-export type AnalyzeResult = { ok: true; drafts: MealInput[] } | { ok: false; error: string };
+export type AnalyzeResult = { ok: true; drafts: MealInput[] } | { ok: false; error: string; notFood?: boolean };
+
+/** `problem` is about a part of the text that was left out. */
+export type ReadResult = { ok: true; drafts: MealInput[]; problem?: string } | { ok: false; error: string };
+
+/** Reads a meal that takes AI. Foods that are known, from splitLog, keep their own numbers, and only the rest is sent. */
+export async function readMeal(text: string, known: SplitLog | null, now: { today: string; mealType: MealType }): Promise<ReadResult> {
+  if (!known) return analyzeMeal(text);
+  const result = await analyzeMeal(known.rest);
+  if (result.ok) return { ok: true, drafts: joinLog(known, result.drafts, text, now) };
+  if (!result.notFood) return result;
+  return {
+    ok: true,
+    drafts: joinLog(known, [], text, now),
+    problem: `\u201c${known.rest}\u201d doesn't look like food or drink, so it was left out.`,
+  };
+}
 
 /** Reads the text with AI, so it needs a connection. Throws when the server can't be reached. */
-export async function analyzeMeal(text: string): Promise<AnalyzeResult> {
+async function analyzeMeal(text: string): Promise<AnalyzeResult> {
   if (!navigator.onLine) {
     return {
       ok: false,

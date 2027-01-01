@@ -118,6 +118,11 @@ export const foodSchema = z
     sugar_g: optionalAmount,
     saturated_fat_g: optionalAmount,
     sodium_mg: optionalAmount,
+    /** Where its numbers are from: typed in or checked by the person, a scanned packet, or a logged meal. Missing means "label". */
+    source: z.enum(["label", "scan", "meal"]).optional(),
+    barcode: z.string().nullable().optional(),
+    /** The person's own words for it, when it came from a meal. */
+    said: z.string().min(1).max(100).nullable().optional(),
   })
   .refine((f) => (f.sugar_g ?? 0) <= f.carbs_g, { path: ["sugar_g"], error: "Sugar can't be more than carbs" })
   .refine((f) => (f.saturated_fat_g ?? 0) <= f.fat_g, {
@@ -127,6 +132,7 @@ export const foodSchema = z
 
 export type FoodInput = z.infer<typeof foodSchema>;
 export type Food = FoodInput & { id: string };
+export type NewFood = Omit<FoodInput, "id">;
 export type AnalyzedItem = z.infer<typeof analyzedItemSchema>;
 export type Item = z.infer<typeof itemSchema>;
 export type MealType = (typeof MEAL_TYPES)[number];

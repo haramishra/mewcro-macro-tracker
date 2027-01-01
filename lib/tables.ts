@@ -10,7 +10,7 @@ const PROFILE_COLUMNS =
 const MEAL_COLUMNS =
   "id, raw_text, title, meal_type, eaten_on, items, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, sodium_mg, created_at";
 const FOOD_COLUMNS =
-  "id, name, serving_name, serving_grams, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, sodium_mg";
+  "id, name, serving_name, serving_grams, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, saturated_fat_g, sodium_mg, source, barcode, said";
 
 /** Null when onboarding isn't done. */
 export async function fetchProfile(supabase: SupabaseClient): Promise<Profile | null> {

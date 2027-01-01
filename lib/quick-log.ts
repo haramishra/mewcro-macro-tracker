@@ -4,8 +4,8 @@ import type { Item, MealInput, MealType } from "./schemas";
 
 /**
  * Reads everyday meals such as "200g rice, 1 katori dal and 2 eggs" without AI.
- * It only answers when it can account for every word. A word it doesn't know, or
- * a text that can be read two ways, gives null, and the text goes to Gemini.
+ * quickLog only answers when it can account for every word. For a word it doesn't know, or
+ * a text that can be read two ways, splitLog picks out the foods it's sure of, and Gemini gets the rest.
  */
 
 /** A food whose numbers are already known, from the person's own meals or the starter list. The starter list is stored in this form. */
@@ -281,14 +281,13 @@ function toItem({ food, key, amount }: Entry): Item | null {
   };
 }
 
-/** The meal described, ready to save, or null when it takes AI to understand it. */
-export function quickLog(
-  text: string,
-  index: FoodIndex,
-  { today, mealType }: { today: string; mealType: MealType }
-): MealInput | null {
+/** What a text says. The meal and the day are null when it doesn't name them. */
+type Reading = { items: Item[]; meal_type: MealType | null; eaten_on: string | null };
+
+/** Null when there is a word it can't account for. */
+function readText(text: string, index: FoodIndex, today: string): Reading | null {
   const meals = new Set<MealType>();
-  let eaten_on = today;
+  let eaten_on: string | null = null;
   const items: Item[] = [];
 
   for (const part of readNumbers(tidy(text)).split(/[,;+&\n]|\.(?!\d)|\b(?:and|with|plus)\b/)) {
@@ -311,14 +310,101 @@ export function quickLog(
     }
   }
 
-  if (items.length === 0 || items.length > 60 || meals.size > 1) return null;
+  return meals.size > 1 ? null : { items, meal_type: [...meals][0] ?? null, eaten_on };
+}
+
+type Now = { today: string; mealType: MealType };
+
+/** The meal described, ready to save, or null when it takes AI to understand it. */
+export function quickLog(text: string, index: FoodIndex, { today, mealType }: Now): MealInput | null {
+  const read = readText(text, index, today);
+  if (!read || read.items.length === 0 || read.items.length > 60) return null;
   return {
-    title: items.map((item) => item.name).join(", ").slice(0, 200),
+    title: read.items.map((item) => item.name).join(", ").slice(0, 200),
     raw_text: text.trim(),
-    meal_type: [...meals][0] ?? mealType,
-    eaten_on,
-    items,
+    meal_type: read.meal_type ?? mealType,
+    eaten_on: read.eaten_on ?? today,
+    items: read.items,
   };
+}
+
+/** The foods in a text that are known, and the rest of it in the person's own words. */
+export type SplitLog = Reading & { rest: string };
+
+/** Not inside brackets, in "1,000" or in "one and a half". */
+const SEPARATOR =
+  /((?:\n|;|\+|&|(?<!\d),|,(?!\d)|\.(?!\d)|\b(?:and|with|plus)\b(?!\s+(?:an?\s+)?half\b))(?![^()]*\)))/i;
+/** These can be about more than the food next to them, so the text is only understood as a whole. */
+const ABOUT_ALL =
+  /\b(?:morning|afternoon|evening|night|tonight|noon|midnight|brunch|tiffin|(?:mon|tues|wednes|thurs|fri|satur|sun)?day|then|later|before|after|last|ago|each|both|all|every|everything|total|same|rest|half of|shared?|split|\d+ ?[ap]m)\b/i;
+/** Says more about the food before it, as in "2 eggs, no oil". */
+const ABOUT_LAST = /^\s*(?:no|not|without|but|except|only|extra|less|on|in|of|from)\b/i;
+/** What follows can be what the food is made of, as in "salad with cucumber, tomato". */
+const LISTS_PARTS = /\bwith\b|(?<!breakfast|lunch|dinner|supper|snacks?):/i;
+
+const isAmount = (word: string) => NUMBER.test(word) || NUMBERS.has(word) || UNITS.has(word);
+
+/**
+ * Separates the known foods from the ones that need AI. Null when there's nothing to gain, or when taking the
+ * text apart could change what it means. "Mac and cheese" is one dish and "sandwich with cheese" has its cheese
+ * counted, so "and" only separates foods when an amount follows, and "with" never does.
+ */
+export function splitLog(text: string, index: FoodIndex, today: string): SplitLog | null {
+  if (ABOUT_ALL.test(text)) return null;
+  const meals = tidy(text).split(/[^\p{L}]+/u).flatMap((word) => MEALS.get(word) ?? []);
+  if (new Set(meals).size > 1) return null;
+
+  // Parts and the separators between them take turns.
+  const [first, ...others] = text.split(SEPARATOR);
+  const groups = [first];
+  for (let i = 0; i < others.length; i += 2) {
+    const [separator, part] = [others[i], others[i + 1]];
+    const words = wordsOf(part);
+    const group = groups[groups.length - 1];
+    const isApart = /^with$/i.test(separator)
+      ? false
+      : /^(?:and|plus|[&+])$/i.test(separator)
+        ? words.length > 0 && isAmount(words[0])
+        : words.some(isAmount) || !LISTS_PARTS.test(group) || readText(group, index, today) !== null;
+    if (isApart && !ABOUT_LAST.test(part)) groups.push(part);
+    else groups[groups.length - 1] += separator + part;
+  }
+
+  const known: Reading = { items: [], meal_type: null, eaten_on: null };
+  const rest: string[] = [];
+  for (const group of groups) {
+    const words = wordsOf(group);
+    // An amount on its own, as in "rice, 200g". It belongs to one of its neighbours.
+    if (words.length > 0 && words.every(isAmount)) return null;
+    const read = readText(group, index, today);
+    if (!read) {
+      rest.push(group.trim());
+      continue;
+    }
+    known.items.push(...read.items);
+    known.meal_type ??= read.meal_type;
+    known.eaten_on ??= read.eaten_on;
+  }
+  if (known.items.length === 0 || rest.length === 0) return null;
+  return { ...known, rest: rest.join(", ") };
+}
+
+const wordsOf = (part: string) =>
+  readNumbers(tidy(part)).split(/[^\p{L}\p{N}.%]+/u).filter((word) => word && !FILLER.has(word) && !MEALS.has(word));
+
+/** Puts the known foods back with the meals AI read from the rest. With more than one meal, they go in the first. */
+export function joinLog(known: SplitLog, [first, ...others]: MealInput[], text: string, { today, mealType }: Now): MealInput[] {
+  const raw_text = text.trim();
+  return [
+    {
+      title: [...known.items.map((item) => item.name), ...(first ? [first.title] : [])].join(", ").slice(0, 200),
+      raw_text,
+      meal_type: known.meal_type ?? first?.meal_type ?? mealType,
+      eaten_on: known.eaten_on ?? first?.eaten_on ?? today,
+      items: [...known.items, ...(first?.items ?? [])],
+    },
+    ...others.map((meal) => ({ ...meal, raw_text })),
+  ];
 }
 
 /** Reads the amount of a logged item, such as "2 eggs" or "1 katori". Null when there isn't exactly one. */

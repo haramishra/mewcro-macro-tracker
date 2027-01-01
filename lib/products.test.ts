@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { caloriesLookOff } from "./nutrition";
-import { productItem, readBarcode, toProduct, type Product } from "./products";
+import { productFood, productItem, readBarcode, toProduct, type Product } from "./products";
 
 describe("readBarcode", () => {
   it("takes the number from a striped barcode", () => {
@@ -78,6 +78,21 @@ describe("toProduct", () => {
   it("lets impossible calories be flagged, as for Parle-G", () => {
     const wrong = { "energy-kcal_100g": 3.4, proteins_100g: 6.9, carbohydrates_100g: 77.3, fat_100g: 13 };
     expect(caloriesLookOff(read(change({}, wrong)).per100)).toBe(true);
+  });
+});
+
+describe("productFood", () => {
+  it("is one serving, and keeps what the packet leaves out empty", () => {
+    const kcal = { "energy-kcal_100g": 361 };
+    expect(productFood(read(change({}, { ...kcal, fiber_100g: null })))).toMatchObject({
+      name: "Maggi Noodles Masala 70Grm Pc", serving_name: "serving", serving_grams: 70, calories: 252.7, fiber_g: null,
+      source: "scan", barcode: "8901058851298",
+    });
+    expect(productFood(read(change({ serving_quantity: null }, kcal)))).toMatchObject({ serving_grams: 100, calories: 361 });
+  });
+  it("isn't kept with impossible numbers or without a name", () => {
+    expect(productFood(read(change({}, { "energy-kcal_100g": 3.4 })))).toBeNull();
+    expect(productFood(read(change({ product_name: "", brands: "" })))).toBeNull();
   });
 });
 

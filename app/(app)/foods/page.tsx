@@ -17,7 +17,8 @@ export default function FoodsPage() {
 
 const intro = (
   <p className="max-w-2xl text-lg leading-snug text-pretty text-soft">
-    Things you eat often, with the numbers from the label. Log one here, or mention it when you describe a meal, such as
-    &ldquo;2 scoops of whey&rdquo;, and your numbers are used instead of an estimate.
+    Things you eat, with your own numbers. New foods are added when you log a meal or scan a packet. Log one here, or
+    mention it when you describe a meal, such as &ldquo;2 scoops of whey&rdquo;, and its numbers are used instead of a new
+    estimate.
   </p>
 );

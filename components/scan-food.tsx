@@ -4,6 +4,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ScanBarcode, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { num } from "@/lib/format";
+import { saveScanned } from "@/lib/local/actions";
 import { caloriesLookOff } from "@/lib/nutrition";
 import { findProduct, productItem, productPage, readBarcode, type Product } from "@/lib/products";
 import type { Item } from "@/lib/schemas";
@@ -81,8 +82,11 @@ function Scan({ onByHand, ...props }: Props) {
     setHint("");
     setTypedError("");
     const result = await findProduct(code);
-    if (result.ok) setProduct(result.product);
-    else setProblem(result.error);
+    if (result.ok) {
+      setProduct(result.product);
+      // The packet can still be logged when this fails, and the next scan tries again.
+      void saveScanned(result.product);
+    } else setProblem(result.error);
     setLooking(false);
   }
 

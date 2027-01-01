@@ -1,5 +1,5 @@
-import { labelNote, NUTRIENTS, scaleItem, type Nutrient, type Totals } from "./nutrition";
-import type { Item } from "./schemas";
+import { caloriesLookOff, labelNote, NUTRIENTS, scaleItem, type Nutrient, type Totals } from "./nutrition";
+import { foodSchema, type Item, type NewFood } from "./schemas";
 
 /**
  * Packaged food by barcode, from Open Food Facts. It's free, needs no key and can be called from the browser.
@@ -10,6 +10,8 @@ export type Product = {
   code: string;
   /** 100 g or ml of it. Other amounts are scaled from this. */
   per100: Item;
+  /** The same numbers, with null where the packet doesn't say. */
+  label: Record<Nutrient, number | null>;
   unit: "g" | "ml";
   /** What one serving weighs, when the packet says. */
   serving: number | null;
@@ -93,6 +95,7 @@ export function toProduct(code: string, body: unknown): ProductResult {
     ok: true,
     product: {
       code,
+      label,
       unit: servingUnit === "ml" || found.nutrition_data_per === "100ml" ? "ml" : "g",
       serving: serving && serving <= 5000 ? serving : null,
       per100: {
@@ -106,12 +109,14 @@ export function toProduct(code: string, body: unknown): ProductResult {
   };
 }
 
+const UNNAMED = "This product";
+
 /** With the brand in front, unless the name has it already. */
 function productName(found: Fields): string {
   const name = text(found.product_name_en) || text(found.product_name);
   const brand = text(found.brands).split(",")[0].trim();
   const full = name.toLowerCase().includes(brand.toLowerCase()) ? name : `${brand} ${name}`;
-  return full.trim().slice(0, 100) || "This product";
+  return full.trim().slice(0, 100) || UNNAMED;
 }
 
 export function productItem({ per100, serving, unit }: Product, grams: number): Item {
@@ -120,4 +125,21 @@ export function productItem({ per100, serving, unit }: Product, grams: number): 
     ...scaleItem(per100, grams),
     quantity: servings ? `${servings} ${servings === 1 ? "serving" : "servings"}` : `${grams} ${unit}`,
   };
+}
+
+/** The packet as a saved food. Null when it has no name, or numbers that can't be right and would be used again. */
+export function productFood({ code, per100, label, serving }: Product): NewFood | null {
+  if (per100.name === UNNAMED || caloriesLookOff(per100)) return null;
+  const grams = serving ?? 100;
+  const perServing = (value: number | null) => value === null ? null : Math.round(value * grams) / 100;
+  const food = foodSchema.safeParse({
+    name: per100.name,
+    serving_name: "serving",
+    serving_grams: grams,
+    ...Object.fromEntries(NUTRIENTS.map((key) => [key, perServing(label[key])])),
+    source: "scan",
+    barcode: code,
+    said: null,
+  });
+  return food.success ? food.data : null;
 }

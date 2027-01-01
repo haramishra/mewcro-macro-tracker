@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   return Response.json(await analyze(await request.json().catch(() => null)));
 }
 
-const fail = (error: string): AnalyzeResult => ({ ok: false, error });
+const fail = (error: string, notFood = false): AnalyzeResult => ({ ok: false, error, notFood });
 
 async function analyze(body: unknown): Promise<AnalyzeResult> {
   const { userId } = await auth();
@@ -26,11 +26,12 @@ async function analyze(body: unknown): Promise<AnalyzeResult> {
   const { text } = parsed.data;
 
   try {
-    const foods = await fetchFoods(createClient());
+    // Foods that came from a meal are estimates too, and the device has matched them already. Sending them all would only cost more.
+    const foods = (await fetchFoods(createClient())).filter((food) => food.source !== "meal");
     const analysis = await estimateMeals(text, foods);
     const meals = analysis.meals.filter((meal) => meal.items.length > 0);
     if (!analysis.is_food || meals.length === 0) {
-      return fail("That doesn't look like food or drink. Describe what you ate and try again.");
+      return fail("That doesn't look like food or drink. Describe what you ate and try again.", true);
     }
     const today = todayIso();
     const future = meals.find((meal) => meal.eaten_on > today);
