@@ -12,7 +12,7 @@ import { MealList } from "@/components/meal-list";
 import { Bar, MacroPanel } from "@/components/nutrition-label";
 import { useData, useStaples, useToday } from "@/components/use-data";
 import { WeekStrip } from "@/components/week-strip";
-import { addDays, dateRange, formatDate, isIsoDate, shortDate, todayIso } from "@/lib/dates";
+import { addDays, dateRange, formatDate, isIsoDate, shortDate } from "@/lib/dates";
 import { WEIGHT_TRACKING } from "@/lib/features";
 import { num } from "@/lib/format";
 import { knownFoods } from "@/lib/known-foods";
@@ -31,9 +31,6 @@ export function Today() {
 
 /** How many different recent meals typing can find. */
 const RECENT_SEARCHED = 40;
-
-/** Changes the day without moving the page, since the control for it is in view. */
-const showDay = (date: string) => window.history.pushState(null, "", date === todayIso() ? "/" : `/?date=${date}`);
 
 function Day({ data: { profile, meals, foods, weighIns } }: { data: Data }) {
   const today = useToday();
@@ -68,7 +65,7 @@ function Day({ data: { profile, meals, foods, weighIns } }: { data: Data }) {
         planned={profile.deficit_calories}
         nav={<DateNav date={date} today={today} />}
       >
-        <LogBox viewedDate={date} today={today} onDay={showDay} recent={recent} foods={known} />
+        <LogBox viewedDate={date} today={today} recent={recent} foods={known} />
       </GapField>
       <div id={REVIEW_ID} />
 

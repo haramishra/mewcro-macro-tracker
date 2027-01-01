@@ -4,7 +4,7 @@ import { PencilLine } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { readMeal } from "@/lib/analyze";
-import { addDays, mealTypeAt, shortDate, todayIso } from "@/lib/dates";
+import { mealTypeAt, shortDate, todayIso } from "@/lib/dates";
 import { num } from "@/lib/format";
 import { deleteMeal, saveMeal } from "@/lib/local/actions";
 import { newId } from "@/lib/local/store";
@@ -15,7 +15,6 @@ import { Problem } from "./field";
 import { MealEditor } from "./meal-editor";
 import { SavedElsewhere } from "./saved-elsewhere";
 import { ScanFood } from "./scan-food";
-import { Segments } from "./segments";
 import { Button } from "./ui/button";
 
 /** How many recent meals show at once. Typing finds the others. */
@@ -38,14 +37,11 @@ type Undo = { mealId: string; title: string; text: string };
 export function LogBox({
   viewedDate,
   today,
-  onDay,
   recent,
   foods,
 }: {
   viewedDate: string;
   today: string;
-  /** Shows another day. */
-  onDay: (date: string) => void;
   recent: RecentMeal[];
   foods: FoodIndex;
 }) {
@@ -71,13 +67,6 @@ export function LogBox({
     if (!review.current?.contains(document.activeElement)) review.current?.focus({ preventScroll: true });
   }, [reviewing]);
   const isToday = viewedDate === today;
-  const yesterday = addDays(today, -1);
-  const days = [
-    { date: today, name: "Today" },
-    { date: yesterday, name: "Yesterday" },
-    // An older day that was opened from the page.
-    ...(isToday || viewedDate === yesterday ? [] : [{ date: viewedDate, name: shortDate(viewedDate) }]),
-  ];
   // Null when it takes AI to understand the text.
   const quick = useMemo(() => {
     if (!text.trim()) return null;
@@ -134,7 +123,7 @@ export function LogBox({
     clearStatus();
     try {
       const result = await readMeal(text, known, { today: todayIso(), mealType: mealTypeAt() });
-      // On "Today" the text can still name another day, such as "Monday's lunch".
+      // On today the text can still name another day, such as "Monday's lunch".
       if (result.ok) {
         const read = result.drafts.map((meal, position) => ({
           id: newId(),
@@ -183,38 +172,9 @@ export function LogBox({
     <>
       <div className="rounded-[1.75rem] bg-card p-5 sm:p-6 lg:shadow-[0_24px_60px_-24px_oklch(0.25_0.08_27/0.45)]">
         <form onSubmit={submit}>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <label htmlFor="meal-text" className="display text-2xl leading-tight">
-              What did you eat?
-            </label>
-            <fieldset
-              disabled={locked}
-              className={`w-full rounded-full bg-fill p-1 transition-opacity disabled:opacity-50 ${days.length === 2 ? "sm:w-48" : ""}`}
-            >
-              <legend className="sr-only">Day you ate it</legend>
-              <Segments
-                active={days.findIndex(({ date }) => date === viewedDate)}
-                count={days.length}
-                highlight="bg-popover shadow-[0_1px_2px_oklch(0_0_0/0.1)]"
-              >
-                {days.map(({ date, name }) => (
-                  <label
-                    key={date}
-                    className="relative rounded-full py-1.5 text-center text-[0.9375rem] font-medium text-soft transition-colors duration-150 hover:text-ink has-checked:font-semibold has-checked:text-ink has-disabled:hover:text-soft has-checked:has-disabled:hover:text-ink has-disabled:cursor-default has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
-                  >
-                    <input
-                      type="radio"
-                      name="meal-day"
-                      className="sr-only"
-                      checked={date === viewedDate}
-                      onChange={() => onDay(date)}
-                    />
-                    {name}
-                  </label>
-                ))}
-              </Segments>
-            </fieldset>
-          </div>
+          <label htmlFor="meal-text" className="display mb-4 block w-fit text-2xl leading-tight">
+            What did you eat?
+          </label>
 
           <div className="rounded-3xl border border-input bg-fill transition-colors duration-150 hover:border-ink/25 has-[textarea:focus-visible]:border-ink has-[textarea:focus-visible]:outline has-[textarea:focus-visible]:outline-ink contrast-more:border-ink">
             <textarea
