@@ -1,6 +1,6 @@
 import { getToken } from "@clerk/nextjs";
 import { WEIGHT_TRACKING } from "../features";
-import { userIdIn } from "../session";
+import { sessionSettled, userIdIn } from "../session";
 import { createClient } from "../supabase/client";
 import { fetchFoods, fetchMeals, fetchProfile, fetchWeighIns } from "../tables";
 import type { Queued, Tables } from "./db";
@@ -22,7 +22,11 @@ const KEY_COLUMN = { meals: "id", foods: "id", weigh_ins: "weighed_on", profile:
 export const supabaseRemote: Remote = {
   async userId() {
     // Throws without a connection, so being offline never looks like being signed out.
-    const token = await getToken();
+    let token = await getToken();
+    if (!token && window.Clerk) {
+      await sessionSettled(window.Clerk);
+      token = await getToken();
+    }
     return token ? userIdIn(token) : null;
   },
 

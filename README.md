@@ -40,6 +40,8 @@ You need Node.js 22 or later, a [Supabase](https://supabase.com) project, a [Cle
 5. Let Supabase accept Clerk's sessions:
    - Turn on [Clerk's Supabase integration](https://dashboard.clerk.com/setup/supabase) and copy the Clerk domain it shows.
    - In Supabase, under **Authentication → Sign In / Providers → Third-Party Auth**, add Clerk with that domain.
+   - On a `vercel.app` address, Clerk's production keys work through your own site, so add a **Custom OIDC** provider
+     instead, with `https://<your-app>.vercel.app/__clerk` as the issuer URL.
    - Turn off new sign-ups in Supabase too. The app doesn't use Supabase's own accounts.
 
 6. Start the app with `npm run dev` and open <http://localhost:3000>. Sign up with your email, then enter the code you're sent.
